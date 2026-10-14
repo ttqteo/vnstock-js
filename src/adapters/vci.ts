@@ -1,4 +1,3 @@
-import { parse } from "date-fns";
 import { fetchWithRetry } from "../pipeline/fetch";
 import { applyTransform } from "../pipeline/transform";
 import { transformQuoteHistory } from "../pipeline/transform/configs/quote";
@@ -77,6 +76,23 @@ function tsToDate(ts: number | string | null | undefined): string {
   return d.toISOString().substring(0, 10);
 }
 
+// Upper bound per calendar day: one daily bar, five or six hourly bars, and
+// about 255 minutes of continuous matching on HOSE.
+var BARS_PER_DAY: Record<string, number> = {
+  ONE_DAY: 1,
+  ONE_HOUR: 6,
+  ONE_MINUTE: 255,
+};
+
+function barsInRange(from: number, to: number, timeFrame: string): number {
+  var days = Math.ceil((to - from) / 86400) + 1;
+  return Math.max(days, 1) * (BARS_PER_DAY[timeFrame] || 1);
+}
+
+function round3(n: number): number {
+  return Math.round(n * 1000) / 1000;
+}
+
 export interface VciAdapterOptions {
   cache?: boolean;
 }
@@ -153,15 +169,25 @@ export class VciAdapter implements StockDataAdapter {
 
 
   async fetchQuoteHistory(params: QuoteHistoryParams): Promise<QuoteHistory[]> {
-    const { symbols, start, end, timeFrame, countBack = 365 } = params;
+    const { symbols, start, end, timeFrame } = params;
 
     const mappedTimeFrame = INTERVAL_MAP[timeFrame as keyof typeof INTERVAL_MAP];
-    const from = parse(start, "yyyy-MM-dd", new Date()).getTime() / 1000;
+    // Daily bars are stamped 00:00 UTC and `to` is inclusive, so read both
+    // bounds in UTC: local midnight east of UTC falls before the end bar.
+    const from = Date.parse(start + "T00:00:00Z") / 1000;
     const now = new Date();
     now.setDate(now.getDate() + 2);
     const to = end
-      ? parse(end, "yyyy-MM-dd", new Date()).getTime() / 1000
+      ? Date.parse(end + "T23:59:59Z") / 1000
       : Math.floor(now.getTime() / 1000);
+
+    // VCI ignores `from` and returns `countBack` bars ending at `to`. A caller
+    // that sets countBack owns the window (CLI history reads bars before start
+    // on purpose); otherwise size it from the range and trim to start.
+    const ownWindow = params.countBack === undefined;
+    const countBack = ownWindow
+      ? barsInRange(from, to, mappedTimeFrame)
+      : params.countBack;
 
     const rawData = await fetchWithRetry<any[]>({
       url: CHART_URL,
@@ -173,7 +199,8 @@ export class VciAdapter implements StockDataAdapter {
     for (const chartData of rawData) {
       results.push(...transformQuoteHistory(chartData));
     }
-    return results;
+    if (!ownWindow) return results;
+    return results.filter((row) => row.date >= start);
   }
 
 
@@ -188,6 +215,10 @@ export class VciAdapter implements StockDataAdapter {
       const listing = raw.listingInfo || {};
       const match = raw.matchPrice || {};
       const bidAsk = raw.bidAsk || {};
+      const price = (match.matchPrice || 0) / 1000;
+      const referencePrice = (listing.refPrice || 0) / 1000;
+      // Before the first match price is 0, which would read as a -100% move.
+      const change = price > 0 && referencePrice > 0 ? price - referencePrice : 0;
 
       return {
         symbol: listing.symbol || "",
@@ -196,8 +227,10 @@ export class VciAdapter implements StockDataAdapter {
         exchange: listing.board || "",
         ceilingPrice: (listing.ceiling || 0) / 1000,
         floorPrice: (listing.floor || 0) / 1000,
-        referencePrice: (listing.refPrice || 0) / 1000,
-        price: (match.matchPrice || 0) / 1000,
+        referencePrice,
+        price,
+        priceChange: round3(change),
+        changePercent: change !== 0 ? round3((change / referencePrice) * 100) : 0,
         matchVolume: match.matchVol || 0,
         totalVolume: match.accumulatedVolume || 0,
         totalValue: match.accumulatedValue || 0,

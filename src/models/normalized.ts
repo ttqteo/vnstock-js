@@ -20,6 +20,10 @@ export interface PriceBoardItem {
   floorPrice: number;
   referencePrice: number;
   price: number;
+  /** Against referencePrice, in thousand VND. 0 before the session's first match. */
+  priceChange: number;
+  /** Against referencePrice, in percent (-0.862 means -0.862%). */
+  changePercent: number;
   matchVolume: number;
   totalVolume: number;
   totalValue: number;

@@ -9,7 +9,7 @@ import { atr } from "../../indicators/atr";
 import { superTrend } from "../../indicators/supertrend";
 import { ichimoku } from "../../indicators/ichimoku";
 import { detectPivots, PivotLevels } from "./pivot";
-import { asOfToExclusiveEnd, validateDateFormat } from "../../shared/utils";
+import { validateDateFormat } from "../../shared/utils";
 
 export interface TrendInfo {
   direction: "bullish" | "bearish" | "neutral";
@@ -320,7 +320,7 @@ export async function buildAIContext(
   const candles = await adapter.fetchQuoteHistory({
     symbols: [symbol],
     start: startStr,
-    end: options.asOf ? asOfToExclusiveEnd(options.asOf) : undefined,
+    end: options.asOf,
     timeFrame: "1D",
     countBack: lookback + 30,
   });

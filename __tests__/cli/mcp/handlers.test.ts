@@ -120,12 +120,13 @@ describe("MCP handlers: group A (basic data tools)", () => {
 
     it("returns content with text + JSON for valid symbol", async () => {
       stockMock.trading.priceBoard.mockResolvedValueOnce([
-        { symbol: "VCB", companyName: "Vietcombank", price: 59.3, percentPriceChange: 0.0017, totalVolume: 5_000_000, ceilingPrice: 63, floorPrice: 55, referencePrice: 59 },
+        { symbol: "VCB", companyName: "Vietcombank", price: 59.3, priceChange: 0.3, changePercent: 0.508, totalVolume: 5_000_000, ceilingPrice: 63, floorPrice: 55, referencePrice: 59 },
       ]);
       const res = await handlers.get_quote({ symbol: "VCB" });
       expect(res.isError).toBeUndefined();
       expect(res.content.length).toBe(2);
       expect(res.content[0].text).toContain("VCB");
+      expect(res.content[0].text).toContain("(+0.51%)");
     });
   });
 

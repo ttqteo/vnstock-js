@@ -12,7 +12,7 @@ import {
   MarketOverview,
 } from "../../models/market";
 import { INDEX_SYMBOLS } from "../../shared/constants";
-import { asOfToExclusiveEnd, validateDateFormat } from "../../shared/utils";
+import { validateDateFormat } from "../../shared/utils";
 import { Calendar } from "./calendar";
 import {
   averageLiquidity,
@@ -59,7 +59,7 @@ export default class Market {
     return this.adapter.fetchQuoteHistory({
       symbols: [symbol],
       start,
-      end: options.asOf ? asOfToExclusiveEnd(options.asOf) : undefined,
+      end: options.asOf,
       timeFrame: "1D",
       countBack,
     });

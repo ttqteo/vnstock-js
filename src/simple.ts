@@ -62,7 +62,7 @@ export function createEasyMode(vnstock: Vnstock) {
         symbol: pb.symbol,
         companyName: pb.companyName,
         price: pb.price,
-        change: pb.percentPriceChange ?? null,
+        change: pb.changePercent ?? null,
         volume: pb.totalVolume,
         exchange: pb.exchange,
       };
@@ -88,7 +88,7 @@ export function createEasyMode(vnstock: Vnstock) {
           symbol: pb.symbol,
           companyName: pb.companyName,
           price: pb.price,
-          change: pb.percentPriceChange ?? null,
+          change: pb.changePercent ?? null,
           volume: pb.totalVolume,
           exchange: pb.exchange,
         };

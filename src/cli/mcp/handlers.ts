@@ -46,8 +46,8 @@ export async function handleGetQuote(args: any): Promise<McpToolResponse> {
 }
 
 function formatQuote(symbol: string, pb: any): McpToolResponse {
-  var change = pb.percentPriceChange != null ? (pb.percentPriceChange * 100).toFixed(2) + "%" : "n/a";
-  var sign = pb.percentPriceChange > 0 ? "+" : "";
+  var change = pb.changePercent != null ? pb.changePercent.toFixed(2) + "%" : "n/a";
+  var sign = pb.changePercent > 0 ? "+" : "";
   var summary = `${symbol} ${pb.companyName || ""}\n` +
     `Giá: ${pb.price}k  (${sign}${change})  KL: ${pb.totalVolume?.toLocaleString() || 0}\n` +
     `Trần/Sàn: ${pb.ceilingPrice}k / ${pb.floorPrice}k  Tham chiếu: ${pb.referencePrice}k`;

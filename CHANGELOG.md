@@ -1,5 +1,29 @@
 # Changelog
 
+## Chưa phát hành
+
+### Sửa: `stock.quote` bỏ qua ngày bắt đầu
+
+`stock.quote({ ticker: "FPT", start: "2026-10-01" })` trả về 365 phiên tính lùi từ hôm nay, bắt đầu từ năm trước, thay vì từ ngày 1/10. Ngược lại, khoảng ngày dài hơn khoảng 1,5 năm thì bị cắt mất phần đầu.
+
+Nguyên nhân: API chart của VCI không dùng `from`, chỉ trả `countBack` phiên tính lùi từ `to`, còn thư viện luôn gửi `countBack = 365`. Lỗi có từ 1.1.0 và ảnh hưởng `stock.quote`, `stock.index`, `vnstock.stock.quote.history` khi không truyền `countBack`, cùng tool MCP `get_history`.
+
+Khi không truyền `countBack`, số phiên nay được tính theo khoảng ngày và kết quả được lọc từ `start`. Nếu có truyền `countBack` thì hành vi giữ nguyên như cũ.
+
+### Sửa: `end` và `asOf` lệch một ngày tùy múi giờ máy chạy
+
+Trên máy đặt giờ Việt Nam, `end: "2026-10-01"` chỉ trả tới phiên 30/9. Trên server chạy giờ UTC (Vercel, AWS Lambda) thì `end` lấy đủ ngày đó, nhưng `asOf` của `market.index` và `stock.aiContext` lại lấy dư sang phiên hôm sau.
+
+Nguyên nhân: VCI đóng dấu nến ngày lúc 00:00 UTC và tính `to` gồm cả mốc đó, còn thư viện đọc `end` theo nửa đêm giờ máy. Ở giờ Việt Nam, mốc này rơi vào 17:00 UTC của hôm trước. Trước đây `asOf` được bù bằng cách cộng thêm một ngày, nên chỉ đúng khi máy chạy giờ Việt Nam.
+
+`end` nay được đọc là hết ngày đó theo giờ UTC, nên luôn gồm phiên `end` dù máy đặt múi giờ nào. Phần bù cho `asOf` cũng đã được bỏ.
+
+### Sửa: `quickQuote` và `compareSymbols` luôn trả `change: null`
+
+Hai hàm này đọc field `percentPriceChange`, nhưng bảng giá chưa bao giờ trả field đó. Tool MCP `get_quote` vì vậy cũng luôn hiện `(n/a)`.
+
+`PriceBoardItem` có thêm `priceChange` (nghìn đồng) và `changePercent` (%), tính so với giá tham chiếu và bằng 0 khi phiên chưa có lệnh khớp. `change` của easy mode nay là `changePercent`, ví dụ `-0.862` nghĩa là giảm 0,862%.
+
 ## 1.5.1 Sửa lỗi serverless và lỗi phân loại request đứt giữa chừng
 
 ### Sửa: import trên môi trường serverless
