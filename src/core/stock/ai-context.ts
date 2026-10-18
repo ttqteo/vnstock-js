@@ -1,4 +1,4 @@
-import { QuoteHistory } from "../../models/normalized";
+import { Bar } from "../../types";
 import { StockDataAdapter } from "../../adapters/types";
 import { sma } from "../../indicators/sma";
 import { ema } from "../../indicators/ema";
@@ -10,6 +10,7 @@ import { superTrend } from "../../indicators/supertrend";
 import { ichimoku } from "../../indicators/ichimoku";
 import { detectPivots, PivotLevels } from "./pivot";
 import { validateDateFormat } from "../../shared/utils";
+import { historyToBars } from "../../shared/bridge";
 
 export interface TrendInfo {
   direction: "bullish" | "bearish" | "neutral";
@@ -87,7 +88,7 @@ function computeSlope(values: (number | null)[]): number {
   return (n * sumXY - sumX * sumY) / denom;
 }
 
-export function classifyTrend(data: QuoteHistory[]): TrendInfo {
+export function classifyTrend(data: Bar[]): TrendInfo {
   if (data.length < 50) {
     return { direction: "neutral", strength: 0, rationale: "Không đủ dữ liệu (cần ≥50 phiên)" };
   }
@@ -182,7 +183,7 @@ export function classifyTrend(data: QuoteHistory[]): TrendInfo {
   return { direction, strength, rationale };
 }
 
-export function snapshotIndicators(data: QuoteHistory[]): IndicatorSnapshot {
+export function snapshotIndicators(data: Bar[]): IndicatorSnapshot {
   const rsiSeries = rsi(data, { period: 14 });
   const macdSeries = macd(data);
   const sma20 = data.length >= 20 ? lastValue(sma(data, { period: 20 }), "sma") : null;
@@ -263,7 +264,7 @@ export function snapshotIndicators(data: QuoteHistory[]): IndicatorSnapshot {
   };
 }
 
-export function classifyVolume(data: QuoteHistory[]): VolumeInfo {
+export function classifyVolume(data: Bar[]): VolumeInfo {
   if (data.length < 21) {
     const last = data[data.length - 1];
     return { today: last?.volume ?? 0, avg20: 0, signal: "normal", zscore: 0 };
@@ -291,7 +292,7 @@ export function classifyVolume(data: QuoteHistory[]): VolumeInfo {
   return { today, avg20: mean, signal, zscore };
 }
 
-export function computePerformance(data: QuoteHistory[]): PerformanceInfo {
+export function computePerformance(data: Bar[]): PerformanceInfo {
   if (data.length === 0) return { change1d: null, change7d: null, change30d: null, change90d: null };
   const last = data[data.length - 1].close;
   function chg(daysBack: number): number | null {
@@ -325,11 +326,11 @@ export async function buildAIContext(
     countBack: lookback + 30,
   });
 
-  const sliced = candles.slice(-lookback);
+  const sliced = historyToBars(candles.slice(-lookback));
 
   return {
     symbol,
-    asOf: sliced.length > 0 ? sliced[sliced.length - 1].date : "",
+    asOf: sliced.length > 0 ? sliced[sliced.length - 1].time : "",
     trend: classifyTrend(sliced),
     indicators: snapshotIndicators(sliced),
     levels: detectPivots(sliced, { window: 5, topN: 3 }),

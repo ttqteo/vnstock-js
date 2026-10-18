@@ -1,11 +1,11 @@
-import { QuoteHistory } from "../models/normalized";
+import { Bar } from "../types";
 
 export interface AtrResult {
-  date: string;
+  time: string;
   atr: number | null;
 }
 
-export function atr(data: QuoteHistory[], period: number = 14): AtrResult[] {
+export function atr(data: Bar[], period: number = 14): AtrResult[] {
   if (period < 1) throw new Error("Period must be >= 1");
   if (data.length === 0) return [];
 
@@ -29,15 +29,15 @@ export function atr(data: QuoteHistory[], period: number = 14): AtrResult[] {
   let prevAtr: number | null = null;
   for (let i = 0; i < data.length; i++) {
     if (i < period - 1) {
-      results.push({ date: data[i].date, atr: null });
+      results.push({ time: data[i].time, atr: null });
     } else if (i === period - 1) {
       let sum = 0;
       for (let j = 0; j < period; j++) sum += trs[j];
       prevAtr = sum / period;
-      results.push({ date: data[i].date, atr: prevAtr });
+      results.push({ time: data[i].time, atr: prevAtr });
     } else {
       prevAtr = ((prevAtr as number) * (period - 1) + trs[i]) / period;
-      results.push({ date: data[i].date, atr: prevAtr });
+      results.push({ time: data[i].time, atr: prevAtr });
     }
   }
 

@@ -1,4 +1,4 @@
-import { QuoteHistory } from "../models/normalized";
+import { Bar } from "../types";
 import { atr } from "./atr";
 
 export interface SuperTrendOptions {
@@ -7,7 +7,7 @@ export interface SuperTrendOptions {
 }
 
 export interface SuperTrendResult {
-  date: string;
+  time: string;
   superTrend: number | null;
   direction: "bullish" | "bearish" | null;
   upperBand: number | null;
@@ -15,7 +15,7 @@ export interface SuperTrendResult {
 }
 
 export function superTrend(
-  data: QuoteHistory[],
+  data: Bar[],
   options: SuperTrendOptions = {}
 ): SuperTrendResult[] {
   var period = options.period == null ? 10 : options.period;
@@ -40,7 +40,7 @@ export function superTrend(
 
     if (atrVal === null) {
       results[i] = {
-        date: bar.date,
+        time: bar.time,
         superTrend: null,
         direction: null,
         upperBand: null,
@@ -102,7 +102,7 @@ export function superTrend(
     dir = bar.close > st ? "bullish" : "bearish";
 
     results[i] = {
-      date: bar.date,
+      time: bar.time,
       superTrend: st,
       direction: dir,
       upperBand: finalUpper,

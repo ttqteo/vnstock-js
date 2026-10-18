@@ -1,7 +1,7 @@
 import { macd } from "../../src/indicators/macd";
 
-function makeCandle(date: string, close: number) {
-  return { date, open: close, high: close, low: close, close, volume: 0 };
+function makeCandle(time: string, close: number) {
+  return { time, open: close, high: close, low: close, close, volume: 0, value: null };
 }
 
 describe("macd", () => {
@@ -41,10 +41,10 @@ describe("macd", () => {
     expect(Math.abs(last.histogram as number)).toBeLessThanOrEqual(Math.abs(last.macd as number) * 2);
   });
 
-  it("preserves dates", () => {
+  it("preserves time", () => {
     const result = macd(data);
-    expect(result[0].date).toBe("2024-01-01");
-    expect(result[result.length - 1].date).toBe(data[data.length - 1].date);
+    expect(result[0].time).toBe("2024-01-01");
+    expect(result[result.length - 1].time).toBe(data[data.length - 1].time);
   });
 
   it("returns empty array for empty input", () => {

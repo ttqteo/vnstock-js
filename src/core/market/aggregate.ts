@@ -9,6 +9,7 @@ import {
   MarketRegime,
 } from "../../models/market";
 import { sma } from "../../indicators";
+import { historyToBars } from "../../shared/bridge";
 
 /**
  * priceBoard money fields are in trieu VND, verified against
@@ -225,8 +226,9 @@ export function classifyRegime(bars: QuoteHistory[]): {
     return { regime: "sideways", rationale: "Not enough history to classify (need 50 bars)" };
   }
 
-  var sma20 = sma(bars, { period: 20 });
-  var sma50 = sma(bars, { period: 50 });
+  var series = historyToBars(bars);
+  var sma20 = sma(series, { period: 20 });
+  var sma50 = sma(series, { period: 50 });
   var last = bars[bars.length - 1].close;
   var s20 = sma20[sma20.length - 1].sma;
   var s50 = sma50[sma50.length - 1].sma;

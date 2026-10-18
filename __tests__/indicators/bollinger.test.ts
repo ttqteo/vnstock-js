@@ -1,7 +1,7 @@
 import { bollinger } from "../../src/indicators/bollinger";
 
-function makeCandle(date: string, close: number) {
-  return { date, open: close, high: close, low: close, close, volume: 0 };
+function makeCandle(time: string, close: number) {
+  return { time, open: close, high: close, low: close, close, volume: 0, value: null };
 }
 
 describe("bollinger", () => {
@@ -58,9 +58,9 @@ describe("bollinger", () => {
     expect(result[4].percentB as number).toBeLessThan(1);
   });
 
-  it("preserves dates", () => {
+  it("preserves time", () => {
     const result = bollinger(constantData, { period: 5 });
-    expect(result[4].date).toBe("2024-01-05");
+    expect(result[4].time).toBe("2024-01-05");
   });
 
   it("returns empty array for empty input", () => {

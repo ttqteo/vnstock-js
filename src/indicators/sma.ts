@@ -1,13 +1,13 @@
-import { QuoteHistory } from "../models/normalized";
+import { Bar } from "../types";
 
 export interface SmaResult {
-  date: string;
+  time: string;
   sma: number | null;
 }
 
 export function sma(
-  data: QuoteHistory[],
-  options: { period: number; field?: keyof QuoteHistory }
+  data: Bar[],
+  options: { period: number; field?: "open" | "high" | "low" | "close" | "volume" }
 ): SmaResult[] {
   const { period, field = "close" } = options;
 
@@ -18,13 +18,13 @@ export function sma(
 
   for (let i = 0; i < data.length; i++) {
     if (i < period - 1) {
-      results.push({ date: data[i].date, sma: null });
+      results.push({ time: data[i].time, sma: null });
     } else {
       let sum = 0;
       for (let j = i - period + 1; j <= i; j++) {
         sum += data[j][field] as number;
       }
-      results.push({ date: data[i].date, sma: sum / period });
+      results.push({ time: data[i].time, sma: sum / period });
     }
   }
 

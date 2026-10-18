@@ -1,4 +1,4 @@
-import { QuoteHistory } from "../../models/normalized";
+import { Bar } from "../../types";
 
 export interface PivotLevels {
   support: number[];
@@ -6,7 +6,7 @@ export interface PivotLevels {
 }
 
 export function detectPivots(
-  data: QuoteHistory[],
+  data: Bar[],
   options: { window?: number; topN?: number } = {}
 ): PivotLevels {
   const window = options.window ?? 5;
@@ -16,8 +16,8 @@ export function detectPivots(
     return { support: [], resistance: [] };
   }
 
-  const swingHighs: { date: string; value: number }[] = [];
-  const swingLows: { date: string; value: number }[] = [];
+  const swingHighs: { time: string; value: number }[] = [];
+  const swingLows: { time: string; value: number }[] = [];
 
   for (let i = window; i < data.length - window; i++) {
     const cur = data[i];
@@ -29,8 +29,8 @@ export function detectPivots(
       if (data[j].low <= cur.low) isLow = false;
       if (!isHigh && !isLow) break;
     }
-    if (isHigh) swingHighs.push({ date: cur.date, value: cur.high });
-    if (isLow) swingLows.push({ date: cur.date, value: cur.low });
+    if (isHigh) swingHighs.push({ time: cur.time, value: cur.high });
+    if (isLow) swingLows.push({ time: cur.time, value: cur.low });
   }
 
   const lastClose = data[data.length - 1].close;

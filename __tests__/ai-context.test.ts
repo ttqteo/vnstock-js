@@ -7,38 +7,45 @@ import {
   formatAIPrompt,
 } from "../src/core/stock/ai-context";
 import { detectPivots } from "../src/core/stock/pivot";
+import { Bar } from "../src/types";
 import { QuoteHistory } from "../src/models/normalized";
 
-function makeUptrend(n: number): QuoteHistory[] {
-  const data: QuoteHistory[] = [];
+function makeUptrend(n: number): Bar[] {
+  const data: Bar[] = [];
   for (let i = 0; i < n; i++) {
     const base = 100 + i * 0.5;
     data.push({
-      date: `2024-${String(Math.floor(i / 30) + 1).padStart(2, "0")}-${String((i % 30) + 1).padStart(2, "0")}`,
+      time: `2024-${String(Math.floor(i / 30) + 1).padStart(2, "0")}-${String((i % 30) + 1).padStart(2, "0")}`,
       open: base,
       high: base + 1,
       low: base - 0.5,
       close: base + 0.5,
       volume: 1_000_000 + i * 1000,
+      value: null,
     });
   }
   return data;
 }
 
-function makeDowntrend(n: number): QuoteHistory[] {
-  const data: QuoteHistory[] = [];
+function makeDowntrend(n: number): Bar[] {
+  const data: Bar[] = [];
   for (let i = 0; i < n; i++) {
     const base = 200 - i * 0.5;
     data.push({
-      date: `2024-${String(Math.floor(i / 30) + 1).padStart(2, "0")}-${String((i % 30) + 1).padStart(2, "0")}`,
+      time: `2024-${String(Math.floor(i / 30) + 1).padStart(2, "0")}-${String((i % 30) + 1).padStart(2, "0")}`,
       open: base,
       high: base + 0.5,
       low: base - 1,
       close: base - 0.5,
       volume: 1_000_000,
+      value: null,
     });
   }
   return data;
+}
+
+function asHistory(bars: Bar[]): QuoteHistory[] {
+  return bars.map((b) => ({ date: b.time, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume }));
 }
 
 describe("classifyTrend", () => {
@@ -156,7 +163,7 @@ describe("computePerformance", () => {
 describe("detectPivots", () => {
   it("finds swing highs and lows in synthetic data with peaks", () => {
     // create data with explicit peak at i=10 and trough at i=20
-    const data: QuoteHistory[] = [];
+    const data: Bar[] = [];
     for (let i = 0; i < 30; i++) {
       const base = 100;
       let high = base + 1;
@@ -164,8 +171,8 @@ describe("detectPivots", () => {
       if (i === 10) { high = 120; low = 119; }
       if (i === 20) { high = 81; low = 80; }
       data.push({
-        date: `2024-01-${String(i + 1).padStart(2, "0")}`,
-        open: base, high, low, close: base, volume: 0,
+        time: `2024-01-${String(i + 1).padStart(2, "0")}`,
+        open: base, high, low, close: base, volume: 0, value: null,
       });
     }
     const pivots = detectPivots(data, { window: 3, topN: 3 });
@@ -183,7 +190,7 @@ describe("detectPivots", () => {
 describe("buildAIContext (integration via mock adapter)", () => {
   it("composes full context from mock adapter", async () => {
     const mockAdapter: any = {
-      fetchQuoteHistory: jest.fn().mockResolvedValue(makeUptrend(220)),
+      fetchQuoteHistory: jest.fn().mockResolvedValue(asHistory(makeUptrend(220))),
     };
     const ctx = await buildAIContext(mockAdapter, "VCB");
     expect(ctx.symbol).toBe("VCB");
@@ -197,7 +204,7 @@ describe("buildAIContext (integration via mock adapter)", () => {
 describe("formatAIPrompt", () => {
   it("vi output contains expected labels", async () => {
     const mockAdapter: any = {
-      fetchQuoteHistory: jest.fn().mockResolvedValue(makeUptrend(220)),
+      fetchQuoteHistory: jest.fn().mockResolvedValue(asHistory(makeUptrend(220))),
     };
     const ctx = await buildAIContext(mockAdapter, "VCB");
     const text = formatAIPrompt(ctx, "vi");
@@ -214,7 +221,7 @@ describe("formatAIPrompt", () => {
 
   it("en output contains English labels", async () => {
     const mockAdapter: any = {
-      fetchQuoteHistory: jest.fn().mockResolvedValue(makeUptrend(220)),
+      fetchQuoteHistory: jest.fn().mockResolvedValue(asHistory(makeUptrend(220))),
     };
     const ctx = await buildAIContext(mockAdapter, "VCB");
     const text = formatAIPrompt(ctx, "en");

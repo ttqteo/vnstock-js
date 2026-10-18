@@ -1,4 +1,4 @@
-import { QuoteHistory } from "../models/normalized";
+import { Bar } from "../types";
 
 export interface IchimokuOptions {
   tenkan?: number;
@@ -8,7 +8,7 @@ export interface IchimokuOptions {
 }
 
 export interface IchimokuResult {
-  date: string;
+  time: string;
   tenkanSen: number | null;
   kijunSen: number | null;
   senkouSpanA: number | null;
@@ -26,7 +26,7 @@ export interface IchimokuFutureBar {
   cloudBottom: number;
 }
 
-function donchian(data: QuoteHistory[], end: number, period: number): number | null {
+function donchian(data: Bar[], end: number, period: number): number | null {
   if (end + 1 < period) return null;
   var hi = -Infinity;
   var lo = Infinity;
@@ -38,7 +38,7 @@ function donchian(data: QuoteHistory[], end: number, period: number): number | n
 }
 
 export function ichimoku(
-  data: QuoteHistory[],
+  data: Bar[],
   options: IchimokuOptions = {}
 ): IchimokuResult[] {
   var tenkanP = options.tenkan == null ? 9 : options.tenkan;
@@ -87,7 +87,7 @@ export function ichimoku(
     }
 
     results[k] = {
-      date: data[k].date,
+      time: data[k].time,
       tenkanSen: tenkanArr[k],
       kijunSen: kijunArr[k],
       senkouSpanA: spanA,
@@ -102,7 +102,7 @@ export function ichimoku(
 }
 
 export function ichimokuFutureCloud(
-  data: QuoteHistory[],
+  data: Bar[],
   options: IchimokuOptions = {}
 ): IchimokuFutureBar[] {
   var tenkanP = options.tenkan == null ? 9 : options.tenkan;
