@@ -80,6 +80,32 @@ describe("classifyTrend", () => {
   });
 });
 
+function makeTrendingBars(n: number, start: number, step = 0.002): Bar[] {
+  const out: Bar[] = [];
+  let p = start;
+  for (let i = 0; i < n; i++) {
+    out.push({ time: "2026-01-" + String(i).padStart(3, "0"), open: p, high: p * 1.005, low: p * 0.995, close: p * (1 + step), volume: 1000, value: null });
+    p = p * (1 + step);
+  }
+  return out;
+}
+
+describe("classifyTrend strength is scale-free", () => {
+  it("gives the same trend for the same shape at any price level", () => {
+    const base = makeTrendingBars(120, 25);
+    const scaled = base.map((b) => ({ ...b, open: b.open * 1000, high: b.high * 1000, low: b.low * 1000, close: b.close * 1000 }));
+    const a = classifyTrend(base);
+    const c = classifyTrend(scaled);
+    expect(c.direction).toBe(a.direction);
+    expect(c.strength).toBeCloseTo(a.strength, 6);
+  });
+
+  it("keeps strength for a 0.2%/session trend near its v1 value at price 25", () => {
+    expect(classifyTrend(makeTrendingBars(120, 25)).strength).toBeGreaterThan(0.3);
+    expect(classifyTrend(makeTrendingBars(120, 25)).strength).toBeLessThan(0.8);
+  });
+});
+
 describe("snapshotIndicators", () => {
   it("returns last values for 220-candle uptrend", () => {
     const snap = snapshotIndicators(makeUptrend(220));
