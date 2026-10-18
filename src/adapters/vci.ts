@@ -13,8 +13,12 @@ import {
   INTERVAL_MAP, PERIOD_MAP,
 } from "../shared/constants";
 import {
-  StockDataAdapter, QuoteHistoryParams, FinancialParams, FinancialResult,
+  StockDataAdapter, QuoteHistoryParams, FinancialParams, FinancialResult, BarsParams,
 } from "./types";
+import { Transport } from "../transport";
+import { FetchOptions, RequestConfig } from "../pipeline/types";
+import { Bar, Quote } from "../types";
+import { toBars, toQuote } from "./vci-transform";
 
 var handshakeDone = false;
 var handshakePromise: Promise<void> | null = null;
@@ -95,6 +99,8 @@ function round3(n: number): number {
 
 export interface VciAdapterOptions {
   cache?: boolean;
+  /** v2 transport; when given every request of the adapter goes through it instead of the axios pipeline. */
+  transport?: Transport;
 }
 
 interface CacheEntry {
@@ -111,9 +117,16 @@ export class VciAdapter implements StockDataAdapter {
 
   private cacheEnabled: boolean;
   private cache: Map<string, CacheEntry> = new Map();
+  private transport: Transport | undefined;
 
   constructor(options: VciAdapterOptions = {}) {
     this.cacheEnabled = options.cache !== false;
+    this.transport = options.transport;
+  }
+
+  private request<T = unknown>(config: RequestConfig, options?: FetchOptions): Promise<T> {
+    if (this.transport) return this.transport.request<T>(config);
+    return fetchWithRetry<T>(config, options);
   }
 
   private cacheGet(key: string): any | undefined {
@@ -140,7 +153,7 @@ export class VciAdapter implements StockDataAdapter {
     const cacheKey = `metrics:${symbol}`;
     const cached = this.cacheGet(cacheKey);
     if (cached !== undefined) return cached;
-    const fresh = await fetchWithRetry<any>({
+    const fresh = await this.request<any>({
       url: `${VCI_COMPANY_URL}/${symbol}/financial-statement/metrics`,
       method: "GET",
     }).catch(() => null);
@@ -153,7 +166,7 @@ export class VciAdapter implements StockDataAdapter {
     if (handshakePromise) return handshakePromise;
     handshakePromise = (async () => {
       try {
-        await fetchWithRetry({
+        await this.request({
           url: VCI_HANDSHAKE_URL,
           method: "GET",
         }, { retries: 1 });
@@ -189,7 +202,7 @@ export class VciAdapter implements StockDataAdapter {
       ? barsInRange(from, to, mappedTimeFrame)
       : params.countBack;
 
-    const rawData = await fetchWithRetry<any[]>({
+    const rawData = await this.request<any[]>({
       url: CHART_URL,
       method: "POST",
       data: { symbols, from, to, timeFrame: mappedTimeFrame, countBack },
@@ -204,8 +217,45 @@ export class VciAdapter implements StockDataAdapter {
   }
 
 
+  /**
+   * v2 bars keyed by symbol, in dong (indices in points) with ICT `time`. Same window rules as
+   * fetchQuoteHistory: both bounds read in UTC, countBack sized from the range and the result
+   * trimmed to `from`, unless the caller passes countBack.
+   */
+  async fetchBars(params: BarsParams): Promise<Record<string, Bar[]>> {
+    const { symbols, frame } = params;
+    const from = Date.parse(params.from + "T00:00:00Z") / 1000;
+    const to = Date.parse(params.to + "T23:59:59Z") / 1000;
+    const ownWindow = params.countBack === undefined;
+    const countBack = ownWindow ? barsInRange(from, to, frame) : params.countBack;
+
+    const rawData = await this.request<any[]>({
+      url: CHART_URL,
+      method: "POST",
+      data: { symbols, from, to, timeFrame: frame, countBack },
+    });
+
+    const out: Record<string, Bar[]> = {};
+    for (const s of symbols) out[s] = [];
+    for (const chartData of rawData || []) {
+      const bars = toBars(chartData, frame);
+      out[chartData.symbol] = ownWindow ? bars.filter((b) => b.time >= params.from) : bars;
+    }
+    return out;
+  }
+
+  /** v2 price-board rows in dong. */
+  async fetchQuotes(symbols: string[]): Promise<Quote[]> {
+    const rawData = await this.request<any[]>({
+      url: `${BASE_URL}/api/price/symbols/getList`,
+      method: "POST",
+      data: { symbols },
+    });
+    return (rawData || []).map(toQuote);
+  }
+
   async fetchPriceBoard(symbols: string[]): Promise<PriceBoardItem[]> {
-    const rawData = await fetchWithRetry<any[]>({
+    const rawData = await this.request<any[]>({
       url: `${BASE_URL}/api/price/symbols/getList`,
       method: "POST",
       data: { symbols },
@@ -255,7 +305,7 @@ export class VciAdapter implements StockDataAdapter {
     const mappedTimeFrame = INTERVAL_MAP[timeFrame as keyof typeof INTERVAL_MAP];
     const topStockType = type === "gainers" ? 1 : 0;
 
-    const rawData = await fetchWithRetry<any[]>({
+    const rawData = await this.request<any[]>({
       url: `${BASE_URL}/api/price-alert-service/api/v1/non-authen/top-stock-change`,
       method: "POST",
       data: { topStockType, timeFrame: mappedTimeFrame, exchangeCode: null, stockCodes: null },
@@ -268,7 +318,7 @@ export class VciAdapter implements StockDataAdapter {
 
 
   async fetchAllSymbols(): Promise<{ symbol: string; companyName: string }[]> {
-    const rawData = await fetchWithRetry<any>({
+    const rawData = await this.request<any>({
       url: ALL_SYMBOLS_URL,
       method: "GET",
     });
@@ -280,7 +330,7 @@ export class VciAdapter implements StockDataAdapter {
   }
 
   async fetchSymbolsByExchange(): Promise<ListedSymbol[]> {
-    const rawData = await fetchWithRetry<any[]>({
+    const rawData = await this.request<any[]>({
       url: `${BASE_URL}/api/price/symbols/getAll`,
       method: "GET",
     });
@@ -296,7 +346,7 @@ export class VciAdapter implements StockDataAdapter {
     const cacheKey = `search-bar:${language}`;
     let response = this.cacheGet(cacheKey);
     if (response === undefined) {
-      response = await fetchWithRetry<any>({
+      response = await this.request<any>({
         url: `${VCI_IQ_URL}/v2/company/search-bar`,
         method: "GET",
         params: { language },
@@ -334,7 +384,7 @@ export class VciAdapter implements StockDataAdapter {
     const cacheKey = "icb-codes";
     let response = this.cacheGet(cacheKey);
     if (response === undefined) {
-      response = await fetchWithRetry<any>({
+      response = await this.request<any>({
         url: `${VCI_IQ_URL}/v1/sectors/icb-codes`,
         method: "GET",
       });
@@ -351,7 +401,7 @@ export class VciAdapter implements StockDataAdapter {
   }
 
   async fetchSymbolsByGroup(group: string): Promise<ListedSymbol[]> {
-    const rawData = await fetchWithRetry<any[]>({
+    const rawData = await this.request<any[]>({
       url: `${BASE_URL}/api/price/symbols/getByGroup`,
       method: "GET",
       params: { group },
@@ -377,13 +427,13 @@ export class VciAdapter implements StockDataAdapter {
 
     const [statementResp, ratioResp, mappingResp] = await Promise.all([
       section
-        ? fetchWithRetry<any>({
+        ? this.request<any>({
             url: `${VCI_COMPANY_URL}/${symbol}/financial-statement`,
             method: "GET",
             params: { section, period: periodCode },
           }).catch(() => null)
         : Promise.resolve(null),
-      fetchWithRetry<any>({
+      this.request<any>({
         url: `${VCI_COMPANY_URL}/${symbol}/statistics-financial`,
         method: "GET",
         params: { period: periodCode },
@@ -436,25 +486,25 @@ export class VciAdapter implements StockDataAdapter {
     const fromDate = fromYear + "-01-01";
 
     const [details, shStruct, shList, events, news] = await Promise.all([
-      fetchWithRetry<any>({
+      this.request<any>({
         url: `${VCI_COMPANY_URL}/details`,
         method: "GET",
         params: { ticker, language },
       }).catch(() => null),
-      fetchWithRetry<any>({
+      this.request<any>({
         url: `${VCI_COMPANY_URL}/${ticker}/shareholder-structure`,
         method: "GET",
       }).catch(() => null),
-      fetchWithRetry<any>({
+      this.request<any>({
         url: `${VCI_COMPANY_URL}/${ticker}/shareholder`,
         method: "GET",
       }).catch(() => null),
-      fetchWithRetry<any>({
+      this.request<any>({
         url: VCI_EVENTS_URL,
         method: "GET",
         params: { ticker, fromDate, toDate, page: 0, size: 50 },
       }).catch(() => null),
-      fetchWithRetry<any>({
+      this.request<any>({
         url: VCI_NEWS_URL,
         method: "GET",
         params: { ticker, fromDate, toDate, page: 0, size: 50 },
