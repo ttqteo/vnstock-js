@@ -1,5 +1,7 @@
 import { tools } from "../../../src/cli/mcp/tools";
-import { handlers } from "../../../src/cli/mcp/handlers";
+import { createHandlers } from "../../../src/cli/mcp/handlers";
+
+const handlers = createHandlers({} as any, { watchlist: {} as any });
 
 describe("MCP tool schemas", () => {
   it("registers exactly 22 tools", () => {

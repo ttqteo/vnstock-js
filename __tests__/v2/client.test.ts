@@ -261,3 +261,33 @@ describe("patterns and health", () => {
     await expect(client().stock("FTP").patterns()).rejects.toMatchObject({ code: "INVALID_SYMBOL" });
   });
 });
+
+describe("client additions for the CLI and MCP", () => {
+  it("topMovers reads gainers and losers in dong through the transport", async () => {
+    const bodies: any[] = [];
+    const fakeFetch = async (_url: any, init: any) => {
+      bodies.push(JSON.parse(init.body));
+      const type = JSON.parse(init.body).topStockType;
+      return new Response(
+        JSON.stringify([{ stockCode: type === 1 ? "FPT" : "VCB", lastPrice1DayAgo: 125800, group: "HOSE", marketCap: 185e12, liquidity: 3e11 }])
+      );
+    };
+    const m = await client(fakeSource(), fakeFetch).topMovers({ limit: 1 });
+    expect(m.gainers).toEqual([
+      { symbol: "FPT", exchange: "HOSE", price1DayAgo: 125800, price5DaysAgo: null, price20DaysAgo: null, marketCap: 185e12, liquidity: 3e11 },
+    ]);
+    expect(m.losers[0].symbol).toBe("VCB");
+    expect(bodies.map((b) => b.timeFrame)).toEqual(["ONE_DAY", "ONE_DAY"]);
+  });
+
+  it("calendar.holidays lists one year", async () => {
+    expect(await client().calendar.holidays(2026)).toEqual(["2026-09-02"]);
+    expect(await client().calendar.holidays(2030)).toEqual([]);
+  });
+
+  it("market.context builds the market context for the current session", async () => {
+    const ctx = await client(fakeSource(() => trend(60, 1500))).market.context();
+    expect(ctx.regime).toBe("trending_up");
+    expect(ctx.breadth).not.toBeNull();
+  });
+});

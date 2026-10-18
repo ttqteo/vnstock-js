@@ -12,7 +12,7 @@ export const tools: ToolSchema[] = [
   {
     name: "get_quote",
     description:
-      "Lấy giá cổ phiếu Việt Nam hiện tại (snapshot). Trả về giá khớp, % thay đổi, khối lượng, giá trần/sàn/tham chiếu. " +
+      "Lấy giá cổ phiếu Việt Nam hiện tại (snapshot). Trả về giá khớp, % thay đổi, khối lượng, giá trần/sàn/tham chiếu, tất cả tính bằng đồng. " +
       "Dùng khi user hỏi 'giá VCB hôm nay', 'FPT bao nhiêu', 'cổ phiếu X tăng hay giảm'. " +
       "EN: Get current Vietnam stock quote. Returns matched price, change%, volume, ceiling/floor/reference prices.",
     inputSchema: {
@@ -57,8 +57,7 @@ export const tools: ToolSchema[] = [
   {
     name: "list_symbols",
     description:
-      "Liệt kê mã cổ phiếu theo sàn. Dùng khi user hỏi 'có bao nhiêu mã trên HOSE', 'liệt kê mã HNX'. " +
-      "EN: List Vietnam stock symbols by exchange.",
+      "Liệt kê mã cổ phiếu theo sàn. Dùng khi user hỏi 'có bao nhiêu mã trên HOSE', 'liệt kê mã HNX'. " + "EN: List Vietnam stock symbols by exchange.",
     inputSchema: {
       type: "object",
       properties: {
@@ -69,9 +68,7 @@ export const tools: ToolSchema[] = [
   },
   {
     name: "top_movers",
-    description:
-      "Lấy mã tăng mạnh và giảm mạnh hôm nay. Trả về cả gainers và losers. " +
-      "EN: Get today's top gainers and losers on Vietnam market.",
+    description: "Lấy mã tăng mạnh và giảm mạnh hôm nay. Trả về cả gainers và losers. " + "EN: Get today's top gainers and losers on Vietnam market.",
     inputSchema: {
       type: "object",
       properties: {
@@ -93,9 +90,7 @@ export const tools: ToolSchema[] = [
   },
   {
     name: "get_trading_calendar",
-    description:
-      "Lấy danh sách ngày nghỉ lễ TTCK VN trong năm. " +
-      "EN: Get Vietnam stock market holiday schedule for a year.",
+    description: "Lấy danh sách ngày nghỉ lễ TTCK VN trong năm. " + "EN: Get Vietnam stock market holiday schedule for a year.",
     inputSchema: {
       type: "object",
       properties: {
@@ -106,9 +101,7 @@ export const tools: ToolSchema[] = [
   },
   {
     name: "get_company_info",
-    description:
-      "Lấy thông tin công ty: tên đầy đủ, sàn niêm yết, ngành. " +
-      "EN: Get Vietnam company profile: name, exchange, industry.",
+    description: "Lấy thông tin công ty: tên đầy đủ, sàn niêm yết, ngành. " + "EN: Get Vietnam company profile: name, exchange, industry.",
     inputSchema: {
       type: "object",
       properties: {
@@ -162,8 +155,7 @@ export const tools: ToolSchema[] = [
         lookback: { type: "number", description: "Số phiên lịch sử (mặc định 200)" },
         as_of: {
           type: "string",
-          description:
-            "YYYY-MM-DD. Tính chỉ báo như thể đang đứng ở cuối phiên đó, dùng khi viết báo cáo trễ ngày. Mặc định: phiên gần nhất",
+          description: "YYYY-MM-DD. Tính chỉ báo như thể đang đứng ở cuối phiên đó, dùng khi viết báo cáo trễ ngày. Mặc định: phiên gần nhất",
         },
       },
       required: ["symbol"],
@@ -226,7 +218,7 @@ export const tools: ToolSchema[] = [
   {
     name: "get_foreign_flow",
     description:
-      "Giao dịch khối ngoại. Không truyền symbol thì trả mức thị trường: tổng mua/bán/ròng theo tỷ VND, " +
+      "Giao dịch khối ngoại. Không truyền symbol thì trả mức thị trường: tổng mua/bán/ròng tính bằng đồng, " +
       "kèm top mã mua ròng và bán ròng. Truyền symbol thì trả riêng mã đó. " +
       "Dùng khi user hỏi 'khối ngoại mua bán gì', 'nước ngoài bán ròng bao nhiêu', 'khối ngoại với VCB'. " +
       "LƯU Ý: chỉ có phiên hiện tại, nguồn dữ liệu không cung cấp lịch sử khối ngoại theo ngày. " +
@@ -255,8 +247,7 @@ export const tools: ToolSchema[] = [
         index: { type: "string", description: "VNINDEX (mặc định), VN30, HNXIndex..." },
         as_of: {
           type: "string",
-          description:
-            "YYYY-MM-DD. Lưu ý: với ngày quá khứ thì độ rộng và khối ngoại trả null, vì nguồn chỉ có phiên hiện tại",
+          description: "YYYY-MM-DD. Lưu ý: với ngày quá khứ thì độ rộng và khối ngoại trả null, vì nguồn chỉ có phiên hiện tại",
         },
       },
     },
@@ -289,8 +280,7 @@ export const tools: ToolSchema[] = [
         symbol: { type: "string", description: "Mã cổ phiếu" },
         report: {
           type: "string",
-          description:
-            "balance_sheet (mặc định), income_statement, hoặc cash_flow",
+          description: "balance_sheet (mặc định), income_statement, cash_flow, hoặc ratios. Số liệu tính bằng đồng",
         },
         period: { type: "string", description: "quarter (mặc định) hoặc year" },
       },
@@ -310,10 +300,16 @@ export const tools: ToolSchema[] = [
       properties: {
         group: { type: "string", description: "VN30, HNX30, VN100... Ưu tiên hơn exchange" },
         exchange: { type: "string", description: "HOSE, HNX, UPCOM" },
+        where: {
+          type: "object",
+          description:
+            'Điều kiện theo field: { "pe": { "lt": 15 }, "roe": { "gt": 0.15 } }. Toán tử: lt, lte, gt, gte, eq. ROE, ROA, biên lợi nhuận là phân số (0.15 = 15%); giá, giá trị, vốn hóa tính bằng đồng.',
+        },
+        sort: { type: "string", description: 'Trường sắp xếp, dấu "-" ở đầu là giảm dần. Ví dụ "-roe"' },
         filters: {
           type: "array",
           description:
-            'Mảng điều kiện { field, operator, value }. field rẻ (từ bảng giá): price, volume, value, changePercent. field đắt (phải gọi thêm): pe, pb, ps, roe, roa, roic, marketCap, dividendYield, debtToEquity, grossMargin, currentRatio. operator: <, >, <=, >=, =. Ví dụ: [{"field":"pe","operator":"<","value":15}]',
+            'Cách cũ, vẫn nhận: mảng điều kiện { field, operator, value }. field rẻ (từ bảng giá): price, volume, value, changePercent. field đắt (phải gọi thêm): pe, pb, ps, roe, roa, roic, marketCap, dividendYield, debtToEquity, grossMargin, currentRatio. operator: <, >, <=, >=, =. Ví dụ: [{"field":"pe","operator":"<","value":15}]',
           items: {
             type: "object",
             properties: {
@@ -324,8 +320,8 @@ export const tools: ToolSchema[] = [
             required: ["field", "operator", "value"],
           },
         },
-        sort_by: { type: "string", description: "Trường để sắp xếp, ví dụ roe" },
-        order: { type: "string", description: "desc (mặc định) hoặc asc" },
+        sort_by: { type: "string", description: "Cách cũ của sort, ví dụ roe" },
+        order: { type: "string", description: "Cách cũ: desc (mặc định) hoặc asc" },
         limit: { type: "number", description: "Số kết quả (mặc định 20)" },
       },
     },

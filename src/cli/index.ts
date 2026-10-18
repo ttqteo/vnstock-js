@@ -1,26 +1,21 @@
 import { Command } from "commander";
-import { init } from "../data";
-import { handleQuote, meta as quoteMeta } from "./commands/quote";
-import { handleHistory, meta as historyMeta } from "./commands/history";
-import { handleSearch, meta as searchMeta } from "./commands/search";
-import { handleSymbols, meta as symbolsMeta } from "./commands/symbols";
-import { handleMarket, meta as marketMeta } from "./commands/market";
-import { handleForeign, meta as foreignMeta } from "./commands/foreign";
+import { createClient } from "../client";
+import { fileStorage } from "../node";
+import { handleQuote } from "./commands/quote";
+import { handleHistory } from "./commands/history";
+import { handleSearch } from "./commands/search";
+import { handleSymbols } from "./commands/symbols";
+import { handleMarket } from "./commands/market";
+import { handleForeign } from "./commands/foreign";
 import { injectDefaultCommand } from "./argv";
 import { checkForUpdate, printUpdateBanner } from "./update-check";
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 var pkg = require("../../package.json");
 
 // Fire update check in parallel with command; resolve banner data for later.
-var updatePromise: Promise<string | null> = checkForUpdate(pkg.version).catch(
-  function () {
-    return null;
-  }
-);
-
-interface CommandMeta {
-  requiresData: boolean;
-}
+var updatePromise: Promise<string | null> = checkForUpdate(pkg.version).catch(function () {
+  return null;
+});
 
 interface GlobalFlags {
   json?: boolean;
@@ -48,13 +43,8 @@ function resolveOutputOpts(flags: GlobalFlags): {
   };
 }
 
-async function ensureInit(meta: CommandMeta, quiet: boolean): Promise<void> {
-  if (!meta.requiresData) return;
-  if (!quiet && process.stdout.isTTY) {
-    process.stderr.write("Loading data...\n");
-  }
-  await init();
-}
+// One client for every command; datasets are cached under ~/.vnstock-js between runs.
+var client = createClient({ storage: fileStorage() });
 
 async function maybePrintUpdateBanner(flags: GlobalFlags): Promise<void> {
   if (flags.quiet) return;
@@ -72,30 +62,26 @@ async function maybePrintUpdateBanner(flags: GlobalFlags): Promise<void> {
   }
 }
 
-async function runCommand(
-  meta: CommandMeta,
-  runner: () => Promise<string>,
-  flags: GlobalFlags
-): Promise<void> {
+async function runCommand(runner: () => Promise<string>, flags: GlobalFlags): Promise<void> {
+  // exitCode instead of process.exit(): exiting while fetch still holds keep-alive
+  // sockets aborts Node on Windows (UV_HANDLE_CLOSING assertion). Idle sockets do
+  // not hold the event loop, so the process ends on its own.
   try {
-    await ensureInit(meta, Boolean(flags.quiet));
     var out = await runner();
     process.stdout.write(out + "\n");
     await maybePrintUpdateBanner(flags);
-    process.exit(0);
+    process.exitCode = 0;
   } catch (err) {
+    var e: any = err;
     var msg = err instanceof Error ? err.message : String(err);
-    process.stderr.write("Error: " + msg + "\n");
-    process.exit(1);
+    process.stderr.write("Error: " + msg + (e && e.hint ? "\nHint: " + e.hint : "") + "\n");
+    process.exitCode = 1;
   }
 }
 
 function buildProgram(): Command {
   var program = new Command();
-  program
-    .name("vnstock")
-    .description("CLI for Vietnam stock market data (vnstock-js)")
-    .version(pkg.version, "-v, --version", "output the version number");
+  program.name("vnstock").description("CLI for Vietnam stock market data (vnstock-js)").version(pkg.version, "-v, --version", "output the version number");
 
   program
     .command("quote")
@@ -108,20 +94,16 @@ function buildProgram(): Command {
     .option("--verbose", "show more details")
     .action(function (symbol: string, options: GlobalFlags) {
       var out = resolveOutputOpts(options);
-      return runCommand(
-        quoteMeta,
-        function () {
-          return handleQuote({
-            symbol: symbol,
-            json: out.json,
-            csv: out.csv,
-            color: out.color,
-            quiet: out.quiet,
-            verbose: out.verbose,
-          });
-        },
-        options
-      );
+      return runCommand(function () {
+        return handleQuote(client, {
+          symbol: symbol,
+          json: out.json,
+          csv: out.csv,
+          color: out.color,
+          quiet: out.quiet,
+          verbose: out.verbose,
+        });
+      }, options);
     });
 
   program
@@ -141,24 +123,20 @@ function buildProgram(): Command {
     .option("--verbose", "show OHLC details")
     .action(function (symbol: string, options: any) {
       var out = resolveOutputOpts(options);
-      return runCommand(
-        historyMeta,
-        function () {
-          return handleHistory({
-            symbol: symbol,
-            from: options.from,
-            to: options.to,
-            range: options.range,
-            limit: options.limit,
-            json: out.json,
-            csv: out.csv,
-            color: out.color,
-            quiet: out.quiet,
-            verbose: out.verbose,
-          });
-        },
-        options
-      );
+      return runCommand(function () {
+        return handleHistory(client, {
+          symbol: symbol,
+          from: options.from,
+          to: options.to,
+          range: options.range,
+          limit: options.limit,
+          json: out.json,
+          csv: out.csv,
+          color: out.color,
+          quiet: out.quiet,
+          verbose: out.verbose,
+        });
+      }, options);
     });
 
   program
@@ -175,21 +153,17 @@ function buildProgram(): Command {
     .option("--verbose", "show more details")
     .action(function (query: string, options: any) {
       var out = resolveOutputOpts(options);
-      return runCommand(
-        searchMeta,
-        function () {
-          return handleSearch({
-            query: query,
-            limit: options.limit,
-            json: out.json,
-            csv: out.csv,
-            color: out.color,
-            quiet: out.quiet,
-            verbose: out.verbose,
-          });
-        },
-        options
-      );
+      return runCommand(function () {
+        return handleSearch(client, {
+          query: query,
+          limit: options.limit,
+          json: out.json,
+          csv: out.csv,
+          color: out.color,
+          quiet: out.quiet,
+          verbose: out.verbose,
+        });
+      }, options);
     });
 
   program
@@ -206,21 +180,17 @@ function buildProgram(): Command {
     .option("--verbose", "show 2-column table with names")
     .action(function (options: any) {
       var out = resolveOutputOpts(options);
-      return runCommand(
-        symbolsMeta,
-        function () {
-          return handleSymbols({
-            exchange: options.exchange,
-            limit: options.limit,
-            json: out.json,
-            csv: out.csv,
-            color: out.color,
-            quiet: out.quiet,
-            verbose: out.verbose,
-          });
-        },
-        options
-      );
+      return runCommand(function () {
+        return handleSymbols(client, {
+          exchange: options.exchange,
+          limit: options.limit,
+          json: out.json,
+          csv: out.csv,
+          color: out.color,
+          quiet: out.quiet,
+          verbose: out.verbose,
+        });
+      }, options);
     });
 
   program
@@ -235,21 +205,17 @@ function buildProgram(): Command {
     .option("--verbose", "show top foreign net buy/sell")
     .action(function (options: any) {
       var out = resolveOutputOpts(options);
-      return runCommand(
-        marketMeta,
-        function () {
-          return handleMarket({
-            exchange: options.exchange,
-            index: options.index,
-            json: out.json,
-            csv: out.csv,
-            color: out.color,
-            quiet: out.quiet,
-            verbose: out.verbose,
-          });
-        },
-        options
-      );
+      return runCommand(function () {
+        return handleMarket(client, {
+          exchange: options.exchange,
+          index: options.index,
+          json: out.json,
+          csv: out.csv,
+          color: out.color,
+          quiet: out.quiet,
+          verbose: out.verbose,
+        });
+      }, options);
     });
 
   program
@@ -267,22 +233,18 @@ function buildProgram(): Command {
     .option("--verbose", "show more details")
     .action(function (symbol: string | undefined, options: any) {
       var out = resolveOutputOpts(options);
-      return runCommand(
-        foreignMeta,
-        function () {
-          return handleForeign({
-            symbol: symbol,
-            exchange: options.exchange,
-            top: typeof options.top === "number" && !isNaN(options.top) ? options.top : 10,
-            json: out.json,
-            csv: out.csv,
-            color: out.color,
-            quiet: out.quiet,
-            verbose: out.verbose,
-          });
-        },
-        options
-      );
+      return runCommand(function () {
+        return handleForeign(client, {
+          symbol: symbol,
+          exchange: options.exchange,
+          top: typeof options.top === "number" && !isNaN(options.top) ? options.top : 10,
+          json: out.json,
+          csv: out.csv,
+          color: out.color,
+          quiet: out.quiet,
+          verbose: out.verbose,
+        });
+      }, options);
     });
 
   program
@@ -290,7 +252,7 @@ function buildProgram(): Command {
     .description("Start MCP server (stdio) for Claude Desktop / Cursor / VS Code")
     .action(async function () {
       var mod = await import("./mcp/index");
-      await mod.start();
+      await mod.start(client);
     });
 
   return program;
@@ -305,5 +267,5 @@ var commandNames = program.commands
 
 program.parseAsync(injectDefaultCommand(process.argv, commandNames)).catch(function (err: any) {
   process.stderr.write("Fatal: " + (err && err.message) + "\n");
-  process.exit(2);
+  process.exitCode = 2;
 });

@@ -9,12 +9,13 @@ import { SymbolInfo } from "../models/normalized";
 import { ictToday } from "../shared/time";
 import { isPrebuiltField } from "../core/stock/screening";
 import { search as searchSymbols, getByExchange, getByIndustry } from "../core/listing/directory";
-import { isTradeDay, nextTradeDay, prevTradeDay } from "../core/market/calendar";
+import { isTradeDay, nextTradeDay, prevTradeDay, holidays } from "../core/market/calendar";
 import { StockHandle, IndexHandle } from "./stock";
 import { overview, marketContext, breadth, liquidity, foreignFlow, ExchangeOption, MarketOverview, MarketContext } from "./market";
 import { screen, statisticsFetcher, ScreenOptions, ScreenRow } from "./screen";
 import { gold, fx, GoldSource } from "./commodity";
 import { news, NewsOptions } from "./news";
+import { topMovers } from "./movers";
 
 export interface ClientOptions {
   /** Base path of a vnstock-js proxy. Required in browsers; see vnstock-js/proxy. */
@@ -117,6 +118,13 @@ export function createClient(options: ClientOptions = {}) {
      * await vn.market.foreign({ top: 5 })
      */
     foreign: (opts: ExchangeOption & { top?: number } = {}) => foreignFlow(source, { ...opts, now: ctx.now() }),
+    /**
+     * Market regime, liquidity against its norm, breadth and foreign flow, for an LLM. With asOf,
+     * breadth and foreign flow are null and `notes` says why.
+     * @example
+     * await vn.market.context({ index: 'VN30' })
+     */
+    context: (opts: ExchangeOption & { index?: string; asOf?: string } = {}) => marketContext(source, { ...opts, now: ctx.now() }),
   });
 
   return {
@@ -215,7 +223,22 @@ export function createClient(options: ClientOptions = {}) {
       async previous(date?: string): Promise<string> {
         return prevTradeDay(await ctx.datasets.holidays(), checkDate(date || ictToday(ctx.now())));
       },
+      /**
+       * Exchange holidays of one year.
+       * @example
+       * await vn.calendar.holidays(2026)
+       */
+      async holidays(year: number): Promise<string[]> {
+        return holidays(await ctx.datasets.holidays(), year);
+      },
     },
+
+    /**
+     * Today's top gainers and losers, prices in dong.
+     * @example
+     * const { gainers, losers } = await vn.topMovers({ limit: 5 })
+     */
+    topMovers: (opts: { limit?: number } = {}) => topMovers(transport, opts),
 
     /**
      * Domestic gold prices in dong per luong (BTMC, falling back to GiaVang.net).
