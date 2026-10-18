@@ -1,0 +1,353 @@
+import { Bar, Quote } from "../types";
+import { BarsParams } from "../adapters/types";
+import { InvalidParameterError } from "../errors";
+import { ictToday, isIndexSymbol } from "../shared/time";
+import { computeBreadth, classifyRegime, liquiditySignal } from "../core/market/aggregate";
+import { PriceBoardItem, QuoteHistory } from "../models/normalized";
+import {
+  Exchange,
+  MarketBreadth,
+  MarketRegime,
+  IndexSnapshot,
+  ForeignFlow as V1ForeignFlow,
+  MarketForeignFlow as V1MarketForeignFlow,
+  MarketLiquidity as V1MarketLiquidity,
+} from "../models/market";
+
+export type { Exchange, MarketBreadth, MarketRegime, IndexSnapshot } from "../models/market";
+
+/** Every money field of the v2 market module is in dong. */
+export type VndUnit = "VND";
+
+export type ForeignFlow = Omit<V1ForeignFlow, "unit"> & { unit: VndUnit };
+export type MarketForeignFlow = Omit<V1MarketForeignFlow, "unit" | "topNetBuy" | "topNetSell"> & {
+  topNetBuy: ForeignFlow[];
+  topNetSell: ForeignFlow[];
+  unit: VndUnit;
+};
+export type MarketLiquidity = Omit<V1MarketLiquidity, "unit"> & { unit: VndUnit };
+
+export interface MarketOverview {
+  date: string;
+  index: IndexSnapshot;
+  liquidity: MarketLiquidity;
+  breadth: MarketBreadth;
+  foreign: MarketForeignFlow;
+}
+
+export interface MarketContext {
+  date: string;
+  index: IndexSnapshot;
+  regime: MarketRegime;
+  rationale: string;
+  liquidity: { value: number; avg20: number; ratio: number; signal: "above_average" | "below_average" | "normal"; unit: VndUnit };
+  /** Null for a past session: the price board only shows the current one. */
+  breadth: MarketBreadth | null;
+  foreign: MarketForeignFlow | null;
+  /** Explains every null above. */
+  notes: string[];
+}
+
+export interface MarketSource {
+  fetchBars(params: BarsParams): Promise<Record<string, Bar[]>>;
+  fetchQuotes(symbols: string[]): Promise<Quote[]>;
+  fetchSymbolsByGroup(group: string): Promise<{ symbol: string }[]>;
+}
+
+export interface ClockOption {
+  /** Clock for "today", in ms. */
+  now?: number;
+}
+
+export interface ExchangeOption extends ClockOption {
+  /** HOSE (default), HNX, UPCOM or ALL; HSX is read as HOSE. */
+  exchange?: Exchange | "ALL";
+}
+
+const EXCHANGES: Exchange[] = ["HOSE", "HNX", "UPCOM"];
+const DEFAULT_INDEX = "VNINDEX";
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function round3(n: number): number {
+  return Math.round(n * 1000) / 1000;
+}
+
+function shiftDays(date: string, days: number): string {
+  const d = new Date(date + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().substring(0, 10);
+}
+
+function normalizeExchange(exchange: string | undefined): Exchange | "ALL" {
+  const e = (exchange || "HOSE").toUpperCase();
+  const v = e === "HSX" ? "HOSE" : e;
+  if (v === "ALL" || EXCHANGES.includes(v as Exchange)) return v as Exchange | "ALL";
+  throw new InvalidParameterError("exchange", exchange, [...EXCHANGES, "ALL"], "HSX is accepted as HOSE.");
+}
+
+function hasTraded(q: Quote): boolean {
+  return q.price > 0 && q.ref > 0;
+}
+
+/** The scale-free v1 counters read price against reference only; feed them the matching fields. */
+function asBoardItem(q: Quote): PriceBoardItem {
+  return { symbol: q.symbol, price: q.price, referencePrice: q.ref, ceilingPrice: q.ceiling, floorPrice: q.floor } as PriceBoardItem;
+}
+
+function asHistory(bars: Bar[]): QuoteHistory[] {
+  return bars.map((b) => ({ date: b.time, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume }) as QuoteHistory);
+}
+
+/** Foreign flow of one quote: volume x average price (match price before any average), in dong. */
+export function symbolFlow(q: Quote, date: string): ForeignFlow {
+  const price = q.avg > 0 ? q.avg : q.price;
+  const buyVolume = q.foreignBuyVolume || 0;
+  const sellVolume = q.foreignSellVolume || 0;
+  const buyValue = Math.round(buyVolume * price);
+  const sellValue = Math.round(sellVolume * price);
+  return {
+    symbol: q.symbol,
+    date,
+    buyVolume,
+    sellVolume,
+    netVolume: buyVolume - sellVolume,
+    buyValue,
+    sellValue,
+    netValue: buyValue - sellValue,
+    unit: "VND",
+  };
+}
+
+/** Board-wide foreign flow in dong with the top net buyers and sellers. */
+export function marketFlow(quotes: Quote[], exchange: Exchange | "ALL", date: string, top: number = 10): MarketForeignFlow {
+  const flows: ForeignFlow[] = [];
+  let buyVolume = 0;
+  let sellVolume = 0;
+  let buyValue = 0;
+  let sellValue = 0;
+  for (const q of quotes) {
+    if (!hasTraded(q)) continue;
+    if (!q.foreignBuyVolume && !q.foreignSellVolume) continue;
+    const f = symbolFlow(q, date);
+    flows.push(f);
+    buyVolume += f.buyVolume;
+    sellVolume += f.sellVolume;
+    buyValue += f.buyValue;
+    sellValue += f.sellValue;
+  }
+  const byNetDesc = flows.slice().sort((a, b) => b.netValue - a.netValue);
+  return {
+    exchange,
+    date,
+    buyVolume,
+    sellVolume,
+    netVolume: buyVolume - sellVolume,
+    buyValue,
+    sellValue,
+    netValue: buyValue - sellValue,
+    topNetBuy: byNetDesc.filter((f) => f.netValue > 0).slice(0, top),
+    topNetSell: byNetDesc
+      .filter((f) => f.netValue < 0)
+      .slice(-top)
+      .reverse(),
+    unit: "VND",
+  };
+}
+
+/** Session turnover of an index in dong, against the previous session. */
+export function liquidityOf(bars: Bar[], index: string): MarketLiquidity {
+  if (bars.length === 0) throw new Error("No index bars available for " + index);
+  const last = bars[bars.length - 1];
+  const prev = bars.length > 1 ? bars[bars.length - 2] : null;
+  const value = last.value ?? 0;
+  const valuePrevious = prev && prev.value !== null ? prev.value : null;
+  return {
+    index,
+    date: last.time,
+    value,
+    valuePrevious,
+    changePercent: valuePrevious !== null && valuePrevious !== 0 ? round3(((value - valuePrevious) / valuePrevious) * 100) : null,
+    volume: last.volume,
+    unit: "VND",
+  };
+}
+
+/** Mean turnover in dong of the most recent `period` bars that carry one. */
+export function averageLiquidityOf(bars: Bar[], period: number = 20): number {
+  const vals: number[] = [];
+  for (let i = bars.length - 1; i >= 0 && vals.length < period; i--) {
+    const v = bars[i].value;
+    if (v !== null) vals.push(v);
+  }
+  if (vals.length === 0) return 0;
+  return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+}
+
+/** Last index level in points with the change against the previous bar. */
+export function indexSnapshot(bars: Bar[], symbol: string): IndexSnapshot {
+  if (bars.length === 0) throw new Error("No index bars available for " + symbol);
+  const last = bars[bars.length - 1];
+  const prev = bars.length > 1 ? bars[bars.length - 2] : null;
+  return {
+    symbol,
+    date: last.time,
+    close: last.close,
+    open: last.open,
+    high: last.high,
+    low: last.low,
+    change: prev ? round3(last.close - prev.close) : null,
+    changePercent: prev && prev.close !== 0 ? round3(((last.close - prev.close) / prev.close) * 100) : null,
+    volume: last.volume,
+  };
+}
+
+/** Advancers, decliners, ceiling and floor counts; symbols that have not traded are left out. */
+export function breadthOf(quotes: Quote[], exchange: Exchange | "ALL", date: string): MarketBreadth {
+  return computeBreadth(quotes.map(asBoardItem), exchange, date);
+}
+
+/**
+ * Daily bars of an index, in points.
+ * @example
+ * const bars = await indexHistory(source, "VNINDEX", { countBack: 260 });
+ */
+export async function indexHistory(
+  source: MarketSource,
+  symbol: string = DEFAULT_INDEX,
+  options: { asOf?: string; countBack?: number } & ClockOption = {}
+): Promise<Bar[]> {
+  const sym = symbol.toUpperCase();
+  if (!isIndexSymbol(sym)) throw new InvalidParameterError("index", symbol, ["VNINDEX", "VN30", "VN100", "HNXINDEX", "HNX30", "HNXUPCOMINDEX"]);
+  if (options.asOf !== undefined && !DATE_RE.test(options.asOf)) throw new InvalidParameterError("asOf", options.asOf, undefined, "Dates are YYYY-MM-DD.");
+  const countBack = options.countBack ?? 260;
+  const to = options.asOf || ictToday(options.now);
+  // Calendar days, padded for weekends and holidays so countBack sessions land.
+  const from = shiftDays(to, -(Math.ceil(countBack * 1.6) + 10));
+  const res = await source.fetchBars({ symbols: [sym], from, to, frame: "ONE_DAY", countBack });
+  return res[sym] || [];
+}
+
+/** The price board carries no date and still serves the last session on holidays, so read it off the index. */
+async function sessionDate(source: MarketSource, now?: number): Promise<string> {
+  const bars = await indexHistory(source, DEFAULT_INDEX, { countBack: 5, now });
+  return bars.length > 0 ? bars[bars.length - 1].time : "";
+}
+
+// Fetched per exchange rather than as one ~1500-symbol request so a failure stays scoped.
+async function quotesFor(source: MarketSource, exchange: Exchange | "ALL"): Promise<Quote[]> {
+  const targets = exchange === "ALL" ? EXCHANGES : [exchange];
+  const boards = await Promise.all(
+    targets.map(async (ex) => {
+      const symbols = (await source.fetchSymbolsByGroup(ex)).map((s) => s.symbol);
+      return symbols.length === 0 ? [] : source.fetchQuotes(symbols);
+    })
+  );
+  return boards.reduce<Quote[]>((all, b) => all.concat(b), []);
+}
+
+/**
+ * Session turnover of an index in dong.
+ * @example
+ * (await liquidity(source)).value // 2.1e13
+ */
+export async function liquidity(source: MarketSource, options: { index?: string; asOf?: string } & ClockOption = {}): Promise<MarketLiquidity> {
+  const symbol = (options.index ?? DEFAULT_INDEX).toUpperCase();
+  return liquidityOf(await indexHistory(source, symbol, { asOf: options.asOf, countBack: 30, now: options.now }), symbol);
+}
+
+/**
+ * Advance/decline counts of the current session.
+ * @example
+ * const b = await breadth(source, { exchange: "HOSE" });
+ */
+export async function breadth(source: MarketSource, options: ExchangeOption = {}): Promise<MarketBreadth> {
+  const exchange = normalizeExchange(options.exchange);
+  const [quotes, date] = await Promise.all([quotesFor(source, exchange), sessionDate(source, options.now)]);
+  return breadthOf(quotes, exchange, date);
+}
+
+/**
+ * Foreign buy/sell of the current session in dong, with top net buyers and sellers.
+ * @example
+ * (await foreignFlow(source, { top: 5 })).netValue
+ */
+export async function foreignFlow(source: MarketSource, options: ExchangeOption & { top?: number } = {}): Promise<MarketForeignFlow> {
+  const exchange = normalizeExchange(options.exchange);
+  const [quotes, date] = await Promise.all([quotesFor(source, exchange), sessionDate(source, options.now)]);
+  return marketFlow(quotes, exchange, date, options.top ?? 10);
+}
+
+/**
+ * Current-session foreign flow of one symbol in dong.
+ * @example
+ * (await symbolForeignFlow(source, "FPT")).netValue
+ */
+export async function symbolForeignFlow(source: MarketSource, symbol: string, options: ClockOption = {}): Promise<ForeignFlow> {
+  const sym = symbol.toUpperCase();
+  const [quotes, date] = await Promise.all([source.fetchQuotes([sym]), sessionDate(source, options.now)]);
+  if (quotes.length === 0 || !quotes[0] || !quotes[0].symbol) throw new InvalidParameterError("symbol", symbol, ["a listed symbol"]);
+  return symbolFlow(quotes[0], date);
+}
+
+/**
+ * Index, liquidity, breadth and foreign flow in one call, sharing a single board fetch.
+ * @example
+ * const o = await overview(source, { exchange: "HOSE" });
+ */
+export async function overview(source: MarketSource, options: ExchangeOption & { index?: string; top?: number } = {}): Promise<MarketOverview> {
+  const exchange = normalizeExchange(options.exchange);
+  const symbol = (options.index ?? DEFAULT_INDEX).toUpperCase();
+  const [bars, quotes] = await Promise.all([indexHistory(source, symbol, { countBack: 30, now: options.now }), quotesFor(source, exchange)]);
+  const snapshot = indexSnapshot(bars, symbol);
+  return {
+    date: snapshot.date,
+    index: snapshot,
+    liquidity: liquidityOf(bars, symbol),
+    breadth: breadthOf(quotes, exchange, snapshot.date),
+    foreign: marketFlow(quotes, exchange, snapshot.date, options.top ?? 10),
+  };
+}
+
+/**
+ * Market regime, liquidity against its 20-session norm, breadth and foreign flow, shaped for an
+ * LLM. With asOf, breadth and foreign flow are null and `notes` says why.
+ * @example
+ * const ctx = await marketContext(source, { asOf: "2026-06-30" });
+ */
+export async function marketContext(source: MarketSource, options: ExchangeOption & { index?: string; asOf?: string } = {}): Promise<MarketContext> {
+  const exchange = normalizeExchange(options.exchange);
+  const symbol = (options.index ?? DEFAULT_INDEX).toUpperCase();
+  const notes: string[] = [];
+  const bars = await indexHistory(source, symbol, { asOf: options.asOf, countBack: 260, now: options.now });
+  const snapshot = indexSnapshot(bars, symbol);
+  const liq = liquidityOf(bars, symbol);
+  const avg20 = averageLiquidityOf(bars, 20);
+  const regime = classifyRegime(asHistory(bars));
+
+  let breadthOut: MarketBreadth | null = null;
+  let foreignOut: MarketForeignFlow | null = null;
+  if (options.asOf) {
+    notes.push("breadth and foreign flow are omitted for asOf=" + options.asOf + ": the upstream only exposes them for the current session");
+  } else {
+    const quotes = await quotesFor(source, exchange);
+    breadthOut = breadthOf(quotes, exchange, snapshot.date);
+    foreignOut = marketFlow(quotes, exchange, snapshot.date, 10);
+  }
+
+  return {
+    date: snapshot.date,
+    index: snapshot,
+    regime: regime.regime,
+    rationale: regime.rationale,
+    liquidity: {
+      value: liq.value,
+      avg20,
+      ratio: avg20 === 0 ? 0 : round3(liq.value / avg20),
+      signal: liquiditySignal(liq.value, avg20),
+      unit: "VND",
+    },
+    breadth: breadthOut,
+    foreign: foreignOut,
+    notes,
+  };
+}
