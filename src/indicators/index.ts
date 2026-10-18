@@ -14,3 +14,4 @@ export { turtleSignals, type TurtleSignal, type TurtleOptions } from "./turtle";
 export { marketHealth, type MarketHealth, type MarketHealthEvent, type MarketHealthOptions } from "./oneil";
 export { volumeZScore, type VolumeZPoint, type VolumeZScoreOptions } from "./volume-zscore";
 export { breakouts, type Breakout, type BreakoutOptions } from "./breakout";
+export { patternReport, type PatternReport } from "./report";

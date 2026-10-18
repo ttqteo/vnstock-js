@@ -7,6 +7,8 @@ import { isIndexSymbol } from "../shared/time";
 import { createCompany, financials, Company, FinancialStatement, StatementKind } from "./company";
 import { buildContext, contextPrompt, AIContext } from "./context";
 import { symbolForeignFlow, ForeignFlow } from "./market";
+import { patternReport, PatternReport } from "../indicators/report";
+import { marketHealth, MarketHealth, MarketHealthOptions } from "../indicators/oneil";
 import type { ClientContext } from "./index";
 
 export type HistoryInput = Range | { from: string; to?: string; interval?: Interval };
@@ -192,6 +194,18 @@ export class StockHandle extends BaseHandle {
   }
 
   /**
+   * Support/resistance zones, extreme zone, recent candle patterns, the latest Turtle signal and
+   * volume-confirmed breakouts, from one year of daily bars.
+   * @example
+   * const p = await vn.stock('FPT').patterns()
+   * p.zones[0]       // { low, high, kind: "support", touches, lastTouch }
+   * p.turtle?.action // "buy"
+   */
+  async patterns(options: { recent?: number } = {}): Promise<PatternReport> {
+    return patternReport(await this.history("1y"), options);
+  }
+
+  /**
    * Foreign buy/sell of the current session, in dong. Flow history is not available yet.
    * @example
    * (await vn.stock('FPT').foreign()).netValue
@@ -208,6 +222,18 @@ export class StockHandle extends BaseHandle {
 export class IndexHandle extends BaseHandle {
   protected async check(): Promise<void> {
     if (!isIndexSymbol(this.symbol)) throw new InvalidSymbolError(this.symbol, closest(this.symbol, INDEX_SYMBOLS) || undefined);
+  }
+
+  /**
+   * Market health from one year of daily bars: follow-through and distribution days, theo phương
+   * pháp của William O'Neil, and an uptrend / pressure / correction status.
+   * @example
+   * const h = await vn.index('VNINDEX').health()
+   * h.status            // "uptrend"
+   * h.distributionCount // 3
+   */
+  async health(options: MarketHealthOptions = {}): Promise<MarketHealth> {
+    return marketHealth(await this.history("1y"), options);
   }
 
   /**

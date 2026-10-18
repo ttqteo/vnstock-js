@@ -239,3 +239,25 @@ describe("client", () => {
     expect(urls).toHaveLength(3);
   });
 });
+
+describe("patterns and health", () => {
+  it("stock patterns run the detectors on a year of daily bars", async () => {
+    const src = fakeSource(() => trend(260, 100000));
+    const p = await client(src).stock("FPT").patterns({ recent: 5 });
+    expect(src.calls[0]).toMatchObject({ symbols: ["FPT"], from: "2025-10-14", to: "2026-10-14", frame: "ONE_DAY" });
+    expect(Object.keys(p).sort()).toEqual(["breakouts", "candles", "extreme", "turtle", "zones"]);
+    expect(p.turtle?.action).toBe("buy");
+  });
+
+  it("index health reads the index and reports a status", async () => {
+    const src = fakeSource(() => trend(260, 1200));
+    const h = await client(src).index("VNINDEX").health();
+    expect(src.calls[0].symbols).toEqual(["VNINDEX"]);
+    expect(["uptrend", "pressure", "correction"]).toContain(h.status);
+    expect(Array.isArray(h.events)).toBe(true);
+  });
+
+  it("patterns check the symbol first", async () => {
+    await expect(client().stock("FTP").patterns()).rejects.toMatchObject({ code: "INVALID_SYMBOL" });
+  });
+});
