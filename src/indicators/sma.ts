@@ -5,6 +5,11 @@ export interface SmaResult {
   sma: number | null;
 }
 
+/**
+ * Simple moving average of `field` (close by default); null until `period` bars exist.
+ * @example
+ * sma(bars, { period: 20 }).at(-1)?.sma
+ */
 export function sma(data: Bar[], options: { period: number; field?: "open" | "high" | "low" | "close" | "volume" }): SmaResult[] {
   const { period, field = "close" } = options;
 

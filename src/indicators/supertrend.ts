@@ -14,6 +14,11 @@ export interface SuperTrendResult {
   lowerBand: number | null;
 }
 
+/**
+ * SuperTrend line and direction from ATR bands; defaults 10 periods, multiplier 3.
+ * @example
+ * superTrend(bars).at(-1)?.direction // "bullish"
+ */
 export function superTrend(data: Bar[], options: SuperTrendOptions = {}): SuperTrendResult[] {
   var period = options.period == null ? 10 : options.period;
   var multiplier = options.multiplier == null ? 3 : options.multiplier;

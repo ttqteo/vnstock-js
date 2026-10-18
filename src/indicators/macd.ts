@@ -29,6 +29,11 @@ function emaSeries(values: number[], period: number): (number | null)[] {
   return out;
 }
 
+/**
+ * MACD line, signal and histogram; defaults 12, 26, 9.
+ * @example
+ * const last = macd(bars).at(-1) // { macd, signal, histogram }
+ */
 export function macd(
   data: Bar[],
   options: { fast?: number; slow?: number; signal?: number; field?: "open" | "high" | "low" | "close" | "volume" } = {}

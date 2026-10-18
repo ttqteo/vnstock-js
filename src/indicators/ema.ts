@@ -5,6 +5,11 @@ export interface EmaResult {
   ema: number | null;
 }
 
+/**
+ * Exponential moving average seeded with the SMA of the first `period` bars.
+ * @example
+ * ema(bars, { period: 50 }).at(-1)?.ema
+ */
 export function ema(data: Bar[], options: { period: number; field?: "open" | "high" | "low" | "close" | "volume" }): EmaResult[] {
   const { period, field = "close" } = options;
 

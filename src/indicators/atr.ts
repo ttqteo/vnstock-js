@@ -5,6 +5,11 @@ export interface AtrResult {
   atr: number | null;
 }
 
+/**
+ * Average true range with Wilder smoothing, in the bars' price unit (dong for stocks).
+ * @example
+ * atr(bars, 14).at(-1)?.atr
+ */
 export function atr(data: Bar[], period: number = 14): AtrResult[] {
   if (period < 1) throw new Error("Period must be >= 1");
   if (data.length === 0) return [];

@@ -5,6 +5,11 @@ export interface RsiResult {
   rsi: number | null;
 }
 
+/**
+ * Wilder's RSI, 14 periods by default; 0 to 100.
+ * @example
+ * rsi(bars).at(-1)?.rsi // 62.4
+ */
 export function rsi(data: Bar[], options: { period?: number; field?: "open" | "high" | "low" | "close" | "volume" } = {}): RsiResult[] {
   const { period = 14, field = "close" } = options;
 

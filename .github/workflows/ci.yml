@@ -39,5 +39,8 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Docs check
+        run: npm run check-docs
+
       - name: Unit tests
         run: npm run test:unit

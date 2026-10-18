@@ -47,6 +47,7 @@
     "dist/**/*",
     "bin/**/*",
     "README.md",
+    "AGENTS.md",
     "CHANGELOG.md"
   ],
   "scripts": {
@@ -63,6 +64,7 @@
     "lint:fix": "eslint \"src/**/*.ts\" \"__tests__/**/*.ts\" --fix",
     "format": "prettier --write \"src/**/*.ts\" \"__tests__/**/*.ts\"",
     "typecheck": "tsc --noEmit -p jest.tsconfig.json",
+    "check-docs": "ts-node scripts/check-docs.ts",
     "update-symbols": "ts-node scripts/update-symbols.ts",
     "update-ratios": "ts-node scripts/update-ratios.ts",
     "record-foreign": "ts-node scripts/record-foreign.ts"

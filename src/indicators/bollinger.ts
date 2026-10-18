@@ -8,6 +8,11 @@ export interface BollingerResult {
   percentB: number | null;
 }
 
+/**
+ * Bollinger bands and %B; defaults 20 periods, 2 standard deviations.
+ * @example
+ * bollinger(bars, { period: 20, stddev: 2 }).at(-1)?.percentB
+ */
 export function bollinger(
   data: Bar[],
   options: { period?: number; stddev?: number; field?: "open" | "high" | "low" | "close" | "volume" } = {}

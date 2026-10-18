@@ -37,6 +37,11 @@ function donchian(data: Bar[], end: number, period: number): number | null {
   return (hi + lo) / 2;
 }
 
+/**
+ * Ichimoku cloud lines aligned to each bar; defaults 9, 26, 52 with 26 displacement.
+ * @example
+ * const { tenkanSen, kijunSen, cloudTop, cloudBottom } = ichimoku(bars).at(-1)!
+ */
 export function ichimoku(data: Bar[], options: IchimokuOptions = {}): IchimokuResult[] {
   var tenkanP = options.tenkan == null ? 9 : options.tenkan;
   var kijunP = options.kijun == null ? 26 : options.kijun;
@@ -98,6 +103,11 @@ export function ichimoku(data: Bar[], options: IchimokuOptions = {}): IchimokuRe
   return results;
 }
 
+/**
+ * The cloud projected past the last bar, one entry per future offset.
+ * @example
+ * ichimokuFutureCloud(bars).map((c) => [c.offset, c.cloudBottom, c.cloudTop])
+ */
 export function ichimokuFutureCloud(data: Bar[], options: IchimokuOptions = {}): IchimokuFutureBar[] {
   var tenkanP = options.tenkan == null ? 9 : options.tenkan;
   var kijunP = options.kijun == null ? 26 : options.kijun;
