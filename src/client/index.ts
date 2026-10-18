@@ -1,0 +1,244 @@
+import { createTransport, Transport } from "../transport";
+import { Storage, memoryStorage } from "../storage";
+import { createDatasets, Datasets } from "../data/datasets";
+import { VciAdapter } from "../adapters/vci";
+import { StockDataAdapter } from "../adapters/types";
+import { InvalidParameterError } from "../errors";
+import { Quote } from "../types";
+import { SymbolInfo } from "../models/normalized";
+import { ictToday } from "../shared/time";
+import { isPrebuiltField } from "../core/stock/screening";
+import { search as searchSymbols, getByExchange, getByIndustry } from "../core/listing/directory";
+import { isTradeDay, nextTradeDay, prevTradeDay } from "../core/market/calendar";
+import { StockHandle, IndexHandle } from "./stock";
+import { overview, marketContext, breadth, liquidity, foreignFlow, ExchangeOption, MarketOverview, MarketContext } from "./market";
+import { screen, statisticsFetcher, ScreenOptions, ScreenRow } from "./screen";
+import { gold, fx, GoldSource } from "./commodity";
+import { news, NewsOptions } from "./news";
+
+export interface ClientOptions {
+  /** Base path of a vnstock-js proxy. Required in browsers; see vnstock-js/proxy. */
+  proxy?: string;
+  /** Per-request timeout in ms. Default 15000. */
+  timeout?: number;
+  /** Extra attempts after a failed request. Default 2. */
+  retries?: number;
+  /** In-memory cache of slow-changing upstream data. Default true. */
+  cache?: boolean;
+  /** Where datasets (symbols, holidays, ratios) are cached. Default in memory. */
+  storage?: Storage;
+  fetch?: typeof fetch;
+  /** Start loading symbols and holidays immediately. */
+  preload?: boolean;
+  /** @internal */ now?: () => number;
+  /** @internal */ _source?: ClientSource;
+  /** @internal */ _datasets?: Datasets;
+}
+
+/** What the client needs from a data source; VciAdapter provides all of it. */
+export type ClientSource = Required<Pick<StockDataAdapter, "fetchBars" | "fetchQuotes">> &
+  Pick<StockDataAdapter, "fetchSymbolsByGroup" | "fetchSymbolsByIndustries" | "fetchCompanyOverview" | "fetchFinancialReport"> & {
+    /** Per-symbol statistics for screening; built on the transport when absent. */
+    fetchStatistics?: (symbol: string) => Promise<any | null>;
+  };
+
+export interface ClientContext {
+  transport: Transport;
+  storage: Storage;
+  datasets: Datasets;
+  source: ClientSource;
+  now: () => number;
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function checkDate(date: string): string {
+  if (!DATE_RE.test(date)) throw new InvalidParameterError("date", date, undefined, "Dates are YYYY-MM-DD.");
+  return date;
+}
+
+function normalizeUniverse(name: string): string {
+  return name.toUpperCase() === "HSX" ? "HOSE" : name;
+}
+
+/**
+ * Creates a client. Nothing touches the network until a method needs data.
+ * @example
+ * const vn = createClient({ proxy: '/api/vnstock' })
+ * await vn.stock('FPT').price()
+ */
+export function createClient(options: ClientOptions = {}) {
+  const transport = createTransport({ proxy: options.proxy, timeout: options.timeout, retries: options.retries, fetch: options.fetch });
+  const storage = options.storage || memoryStorage();
+  const source: ClientSource = options._source || (new VciAdapter({ cache: options.cache, transport }) as ClientSource);
+  const ctx: ClientContext = {
+    transport,
+    storage,
+    datasets: options._datasets || createDatasets({ transport, storage }),
+    source,
+    now: options.now || Date.now,
+  };
+  const fetchStatistics = source.fetchStatistics ? source.fetchStatistics.bind(source) : statisticsFetcher(transport);
+  if (options.preload) {
+    ctx.datasets.symbols().catch(() => undefined);
+    ctx.datasets.holidays().catch(() => undefined);
+  }
+
+  /**
+   * Market overview (index, liquidity, breadth, foreign flow) for the current session, or with
+   * asOf the market context of that day. Money in dong.
+   * @example
+   * await vn.market({ exchange: 'HOSE' })
+   * await vn.market({ asOf: '2026-10-10' })
+   */
+  function market(opts?: ExchangeOption & { index?: string }): Promise<MarketOverview>;
+  function market(opts: ExchangeOption & { index?: string; asOf: string }): Promise<MarketContext>;
+  function market(opts: ExchangeOption & { index?: string; asOf?: string } = {}): Promise<MarketOverview | MarketContext> {
+    const o = { ...opts, now: ctx.now() };
+    return opts.asOf ? marketContext(source, o) : overview(source, o);
+  }
+
+  const marketApi = Object.assign(market, {
+    /**
+     * Advance/decline counts of the current session.
+     * @example
+     * await vn.market.breadth({ exchange: 'HNX' })
+     */
+    breadth: (opts: ExchangeOption = {}) => breadth(source, { ...opts, now: ctx.now() }),
+    /**
+     * Session turnover of an index, in dong.
+     * @example
+     * await vn.market.liquidity({ index: 'VN30' })
+     */
+    liquidity: (opts: { index?: string; asOf?: string } = {}) => liquidity(source, { ...opts, now: ctx.now() }),
+    /**
+     * Foreign buy/sell of the current session in dong, with top net buyers and sellers.
+     * @example
+     * await vn.market.foreign({ top: 5 })
+     */
+    foreign: (opts: ExchangeOption & { top?: number } = {}) => foreignFlow(source, { ...opts, now: ctx.now() }),
+  });
+
+  return {
+    /**
+     * Handle for one listed stock. Creating it is free; the symbol is checked on first call.
+     * @example
+     * const fpt = vn.stock('FPT')
+     * await fpt.price()
+     * await fpt.history('6mo')
+     */
+    stock: (symbol: string) => new StockHandle(ctx, symbol),
+
+    /**
+     * Handle for an index (VNINDEX, VN30, VN100, HNXIndex, HNX30, HNXUpcomIndex). Levels in points.
+     * @example
+     * await vn.index('VNINDEX').history('1y')
+     */
+    index: (symbol: string) => new IndexHandle(ctx, symbol),
+
+    /**
+     * Live quotes for many symbols in one request, money in dong.
+     * @example
+     * await vn.prices(['FPT', 'VCB'])
+     * await vn.prices({ group: 'VN30' })
+     */
+    async prices(input: string[] | { group?: string; exchange?: string }): Promise<Quote[]> {
+      const symbols = Array.isArray(input)
+        ? input.map((s) => s.toUpperCase())
+        : (await source.fetchSymbolsByGroup(normalizeUniverse(input.group || input.exchange || "VN30"))).map((s) => s.symbol);
+      if (symbols.length === 0) return [];
+      return source.fetchQuotes(symbols);
+    },
+
+    market: marketApi,
+
+    /**
+     * Screens a group or exchange with where filters; values in dong, ratios as fractions.
+     * @example
+     * await vn.screen({ group: 'VN30', where: { pe: { lt: 15 }, roe: { gt: 0.15 } }, sort: '-roe', limit: 10 })
+     */
+    async screen(opts: ScreenOptions): Promise<ScreenRow[]> {
+      const fields = Object.keys((opts && opts.where) || {});
+      if (opts && opts.sort) fields.push(opts.sort.replace(/^-/, ""));
+      const ratios = fields.some(isPrebuiltField) ? await ctx.datasets.ratios() : null;
+      return screen({ ...source, fetchStatistics } as any, opts, ratios);
+    },
+
+    /**
+     * Ranked symbol search over code, company name and industry.
+     * @example
+     * await vn.search('ngân hàng', { limit: 5 })
+     */
+    async search(query: string, opts: { limit?: number } = {}): Promise<SymbolInfo[]> {
+      return searchSymbols(await ctx.datasets.symbols(), query, opts);
+    },
+
+    /**
+     * Listed symbols, optionally narrowed by exchange (HSX is HOSE), group and industry.
+     * @example
+     * await vn.symbols({ exchange: 'HOSE' })
+     * await vn.symbols({ group: 'VN30' })
+     */
+    async symbols(opts: { exchange?: string; group?: string; industry?: string } = {}): Promise<SymbolInfo[]> {
+      let list = await ctx.datasets.symbols();
+      if (opts.exchange) list = getByExchange(list, normalizeUniverse(opts.exchange));
+      if (opts.industry) list = getByIndustry(list, opts.industry);
+      if (opts.group) {
+        const members = new Set((await source.fetchSymbolsByGroup(opts.group)).map((s) => s.symbol));
+        list = list.filter((s) => members.has(s.symbol));
+      }
+      return list;
+    },
+
+    calendar: {
+      /**
+       * Whether HOSE trades on a date (weekends and holidays do not).
+       * @example
+       * await vn.calendar.isTradingDay('2026-10-14') // true
+       */
+      async isTradingDay(date: string): Promise<boolean> {
+        return isTradeDay(await ctx.datasets.holidays(), checkDate(date));
+      },
+      /**
+       * The next trading day after a date, today by default.
+       * @example
+       * await vn.calendar.next('2026-09-01') // "2026-09-03"
+       */
+      async next(date?: string): Promise<string> {
+        return nextTradeDay(await ctx.datasets.holidays(), checkDate(date || ictToday(ctx.now())));
+      },
+      /**
+       * The previous trading day before a date, today by default.
+       * @example
+       * await vn.calendar.previous()
+       */
+      async previous(date?: string): Promise<string> {
+        return prevTradeDay(await ctx.datasets.holidays(), checkDate(date || ictToday(ctx.now())));
+      },
+    },
+
+    /**
+     * Domestic gold prices in dong per luong (BTMC, falling back to GiaVang.net).
+     * @example
+     * (await vn.gold()).items[0].sell
+     */
+    gold: (opts: { source?: GoldSource | "auto" } = {}) => gold(transport, opts),
+
+    /**
+     * Vietcombank exchange rates in dong.
+     * @example
+     * await vn.fx({ date: '2026-10-14' })
+     */
+    fx: (opts: { date?: string } = {}) => fx(transport, { ...opts, now: ctx.now() }),
+
+    /**
+     * One day of Vietnamese financial news, newest first.
+     * @example
+     * await vn.news({ date: '2026-10-14', query: 'ngân hàng' })
+     */
+    news: (opts: Omit<NewsOptions, "now"> = {}) => news(transport, { ...opts, now: ctx.now() }),
+  };
+}
+
+export type Client = ReturnType<typeof createClient>;
+export type { StockHandle, IndexHandle } from "./stock";

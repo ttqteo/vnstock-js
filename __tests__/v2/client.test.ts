@@ -1,0 +1,241 @@
+import { createClient } from "../../src/client";
+import { memoryStorage } from "../../src/storage";
+import { InvalidParameterError } from "../../src/errors";
+import { Bar, Quote } from "../../src/types";
+
+const NOW = Date.parse("2026-10-14T03:00:00Z");
+
+const day = (time: string, c: number): Bar => ({ time, open: c, high: c, low: c, close: c, volume: 100, value: c * 100 });
+
+function trend(n: number, start: number): Bar[] {
+  const t0 = Date.UTC(2026, 0, 1);
+  return Array.from({ length: n }, (_, i) => day(new Date(t0 + i * 86400000).toISOString().substring(0, 10), start * (1 + 0.002 * i)));
+}
+
+function quote(symbol: string, over: Partial<Quote> = {}): Quote {
+  return {
+    symbol,
+    name: symbol + " Corp",
+    nameEn: symbol,
+    exchange: "HOSE",
+    price: 127000,
+    change: 1000,
+    changePct: 0.794,
+    ref: 126000,
+    ceiling: 134800,
+    floor: 117200,
+    high: 0,
+    low: 0,
+    avg: 127000,
+    volume: 1000,
+    value: 127000000,
+    foreignBuyVolume: 1000,
+    foreignSellVolume: 0,
+    bids: [],
+    asks: [],
+    ...over,
+  };
+}
+
+const SYMBOLS = [
+  { symbol: "FPT", exchange: "HSX", companyName: "FPT Corp", companyNameEn: "FPT", industry: "Công nghệ", industryEn: "Technology", vn30: true },
+  { symbol: "VCB", exchange: "HSX", companyName: "Vietcombank", companyNameEn: "Vietcombank", industry: "Ngân hàng", industryEn: "Banks", vn30: true },
+  { symbol: "SHS", exchange: "HNX", companyName: "Chứng khoán SHS", companyNameEn: "SHS", industry: "Chứng khoán", industryEn: "Securities", vn30: false },
+];
+
+function fakeSource(bars: (symbol: string, p: any) => Bar[] = () => [day("2026-10-12", 125000), day("2026-10-13", 126000), day("2026-10-14", 127000)]) {
+  const calls: any[] = [];
+  const source = {
+    calls,
+    async fetchBars(p: any) {
+      calls.push(p);
+      return { [p.symbols[0]]: bars(p.symbols[0], p) };
+    },
+    async fetchQuotes(symbols: string[]) {
+      return symbols.map((s) => quote(s));
+    },
+    async fetchSymbolsByGroup(group: string) {
+      return (group === "VN30" || group === "HOSE" ? ["FPT", "VCB"] : ["SHS"]).map((symbol) => ({ symbol }));
+    },
+    async fetchSymbolsByIndustries() {
+      return [];
+    },
+    async fetchCompanyOverview() {
+      calls.push("overview");
+      return {
+        CompanyListingInfo: { issueShare: 1471000000 },
+        OrganizationShareHolders: [{ ticker: "FPT", ownerFullName: "A" }],
+        OrganizationEvents: [{ id: "e1", eventListCode: "DIVIDEND_CASH" }],
+      };
+    },
+    async fetchFinancialReport() {
+      return {
+        data: { years: [{ yearReport: 2025, lengthReport: 5, isa1: 7.02e13 }], quarters: [], ratio: [] },
+        mapping: { ratio: { fields: [{ field: "isa1" }] }, unit: {} },
+      };
+    },
+    async fetchStatistics() {
+      return { pe: 12, marketCap: 185e12 };
+    },
+  };
+  return source;
+}
+
+function client(src = fakeSource(), transport?: any) {
+  return createClient({
+    storage: memoryStorage(),
+    now: () => NOW,
+    fetch: transport,
+    _source: src as any,
+    _datasets: { symbols: async () => SYMBOLS as any, holidays: async () => ({ "2026": ["2026-09-02"] }), ratios: async () => null },
+  });
+}
+
+describe("stock handle", () => {
+  it("creates handles synchronously without network", () => {
+    const src = fakeSource();
+    client(src).stock("fpt");
+    expect(src.calls).toEqual([]);
+  });
+
+  it("history accepts a range", async () => {
+    const src = fakeSource();
+    const bars = await client(src).stock("FPT").history("6mo");
+    expect(bars).toHaveLength(3);
+    expect(src.calls[0]).toMatchObject({ symbols: ["FPT"], from: "2026-04-14", to: "2026-10-14", frame: "ONE_DAY" });
+  });
+
+  it("history resamples non-native intervals", async () => {
+    const bars = await client().stock("FPT").history({ from: "2026-10-01", interval: "1w" });
+    expect(bars).toHaveLength(1);
+    expect(bars[0].close).toBe(127000);
+  });
+
+  it("5d and 1d trim to the last sessions", async () => {
+    expect((await client().stock("FPT").history("5d")).length).toBeLessThanOrEqual(5);
+    expect(await client().stock("FPT").history("1d")).toEqual([day("2026-10-14", 127000)]);
+  });
+
+  it("returns the intraday bars that exist when a range reaches past the source's depth", async () => {
+    const src = fakeSource(() => [{ ...day("2026-10-14T09:15:00+07:00", 127000) }]);
+    const bars = await client(src).stock("FPT").history({ from: "2026-01-01", interval: "15m" });
+    expect(src.calls[0].frame).toBe("ONE_MINUTE");
+    expect(bars).toHaveLength(1);
+  });
+
+  it("price returns one quote", async () => {
+    expect(await client().stock("FPT").price()).toMatchObject({ symbol: "FPT", price: 127000 });
+  });
+
+  it("unknown symbols fail on first call with a suggestion", async () => {
+    await expect(client().stock("FTP").price()).rejects.toMatchObject({ code: "INVALID_SYMBOL", hint: 'Did you mean "FPT"?' });
+  });
+
+  it("company sections share one overview request", async () => {
+    const src = fakeSource();
+    const fpt = client(src).stock("FPT");
+    expect(await fpt.company()).toMatchObject({ symbol: "FPT", issuedShares: 1471000000 });
+    expect((await fpt.shareholders())[0]).toMatchObject({ symbol: "FPT", name: "A" });
+    expect((await fpt.dividends()).map((e) => e.id)).toEqual(["e1"]);
+    expect(await fpt.officers()).toEqual([]);
+    expect(await fpt.events()).toHaveLength(1);
+    expect(await fpt.news()).toEqual([]);
+    expect(src.calls.filter((c) => c === "overview")).toHaveLength(1);
+  });
+
+  it("financials returns statements in dong", async () => {
+    const st = await client().stock("FPT").financials("income", { period: "year" });
+    expect(st.rows[0].values.isa1).toBe(7.02e13);
+  });
+
+  it("foreign returns the current session in dong and refuses a range for now", async () => {
+    expect(await client().stock("FPT").foreign()).toMatchObject({ symbol: "FPT", date: "2026-10-14", buyValue: 127000000, unit: "VND" });
+    await expect(
+      client()
+        .stock("FPT")
+        .foreign("ytd" as any)
+    ).rejects.toMatchObject({ hint: expect.stringContaining("current session") });
+  });
+
+  it("context and prompt use daily bars up to asOf", async () => {
+    const src = fakeSource(() => trend(260, 100000));
+    const fpt = client(src).stock("FPT");
+    const ctx = await fpt.context({ asOf: "2026-06-30" });
+    expect(ctx.asOf).toBe("2026-06-30");
+    expect(await fpt.prompt({ lang: "en" })).toMatch(/^=== FPT · /);
+  });
+});
+
+describe("index handle", () => {
+  it("keeps points and derives the price from the last two sessions", async () => {
+    const src = fakeSource(() => [day("2026-10-13", 1700), day("2026-10-14", 1717)]);
+    const vnindex = client(src).index("vnindex");
+    const q = await vnindex.price();
+    expect(q).toMatchObject({ symbol: "VNINDEX", price: 1717, ref: 1700, change: 17, changePct: 1 });
+    expect((await vnindex.history("5d")).map((b) => b.close)).toEqual([1700, 1717]);
+  });
+
+  it("rejects stock symbols with a suggestion", async () => {
+    await expect(client().index("VNINDX").price()).rejects.toMatchObject({ code: "INVALID_SYMBOL", hint: 'Did you mean "VNINDEX"?' });
+  });
+});
+
+describe("client", () => {
+  it("prices accepts arrays, groups and exchanges", async () => {
+    expect((await client().prices(["fpt", "VCB"])).map((x) => x.symbol)).toEqual(["FPT", "VCB"]);
+    expect((await client().prices({ group: "VN30" })).map((x) => x.symbol)).toEqual(["FPT", "VCB"]);
+    expect((await client().prices({ exchange: "HSX" })).map((x) => x.symbol)).toEqual(["FPT", "VCB"]);
+  });
+
+  it("market gives an overview, or a context for a past session", async () => {
+    const src = fakeSource(() => trend(60, 1500));
+    const vn = client(src);
+    const o = await vn.market();
+    expect(o.liquidity.unit).toBe("VND");
+    expect("breadth" in o && o.breadth.total).toBe(2);
+    const ctx = await vn.market({ asOf: "2026-02-20" });
+    expect(ctx.breadth).toBeNull();
+    expect((await vn.market.breadth()).advancing).toBe(2);
+    expect((await vn.market.liquidity()).index).toBe("VNINDEX");
+    expect((await vn.market.foreign({ top: 1 })).topNetBuy).toHaveLength(1);
+  });
+
+  it("screen runs where filters with per-symbol statistics", async () => {
+    const rows = await client().screen({ group: "VN30", where: { pe: { lt: 15 } }, sort: "-marketCap" });
+    expect(rows.map((r) => r.symbol)).toEqual(["FPT", "VCB"]);
+    expect(rows[0].marketCap).toBe(185e12);
+  });
+
+  it("search and symbols read the symbol dataset", async () => {
+    const vn = client();
+    expect((await vn.search("fpt")).map((s) => s.symbol)).toEqual(["FPT"]);
+    expect((await vn.symbols({ exchange: "HOSE" })).map((s) => s.symbol)).toEqual(["FPT", "VCB"]);
+    expect((await vn.symbols({ industry: "bank" })).map((s) => s.symbol)).toEqual(["VCB"]);
+    expect((await vn.symbols({ group: "HNX30" })).map((s) => s.symbol)).toEqual(["SHS"]);
+    expect(await vn.symbols()).toHaveLength(3);
+  });
+
+  it("calendar answers from the holiday dataset", async () => {
+    const vn = client();
+    expect(await vn.calendar.isTradingDay("2026-09-02")).toBe(false);
+    expect(await vn.calendar.next("2026-09-01")).toBe("2026-09-03");
+    expect(await vn.calendar.previous()).toBe("2026-10-13");
+    await expect(vn.calendar.isTradingDay("2/9/2026")).rejects.toBeInstanceOf(InvalidParameterError);
+  });
+
+  it("gold, fx and news go through the client transport", async () => {
+    const urls: string[] = [];
+    const fakeFetch = async (url: any) => {
+      urls.push(String(url));
+      if (String(url).includes("btmc"))
+        return new Response(JSON.stringify({ DataList: { Data: [{ "@n_1": "SJC", "@pb_1": "12300000", "@ps_1": "12500000" }] } }));
+      if (String(url).includes("vietcombank")) return new Response(JSON.stringify({ Data: [{ currencyCode: "USD", cash: "25,880.00" }] }));
+      return new Response(JSON.stringify({ a: { item_id: "a", title: "x", published: "2026-10-14" } }));
+    };
+    const vn = client(fakeSource(), fakeFetch);
+    expect((await vn.gold()).items[0].buy).toBe(123000000);
+    expect((await vn.fx())[0].buyCash).toBe(25880);
+    expect((await vn.news({ date: "2026-10-14" }))[0].id).toBe("a");
+    expect(urls).toHaveLength(3);
+  });
+});
