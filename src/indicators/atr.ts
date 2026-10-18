@@ -16,11 +16,7 @@ export function atr(data: Bar[], period: number = 14): AtrResult[] {
       trs.push(cur.high - cur.low);
     } else {
       const prev = data[i - 1];
-      const tr = Math.max(
-        cur.high - cur.low,
-        Math.abs(cur.high - prev.close),
-        Math.abs(cur.low - prev.close)
-      );
+      const tr = Math.max(cur.high - cur.low, Math.abs(cur.high - prev.close), Math.abs(cur.low - prev.close));
       trs.push(tr);
     }
   }

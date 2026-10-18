@@ -37,10 +37,7 @@ function donchian(data: Bar[], end: number, period: number): number | null {
   return (hi + lo) / 2;
 }
 
-export function ichimoku(
-  data: Bar[],
-  options: IchimokuOptions = {}
-): IchimokuResult[] {
+export function ichimoku(data: Bar[], options: IchimokuOptions = {}): IchimokuResult[] {
   var tenkanP = options.tenkan == null ? 9 : options.tenkan;
   var kijunP = options.kijun == null ? 26 : options.kijun;
   var senkouP = options.senkou == null ? 52 : options.senkou;
@@ -101,10 +98,7 @@ export function ichimoku(
   return results;
 }
 
-export function ichimokuFutureCloud(
-  data: Bar[],
-  options: IchimokuOptions = {}
-): IchimokuFutureBar[] {
+export function ichimokuFutureCloud(data: Bar[], options: IchimokuOptions = {}): IchimokuFutureBar[] {
   var tenkanP = options.tenkan == null ? 9 : options.tenkan;
   var kijunP = options.kijun == null ? 26 : options.kijun;
   var senkouP = options.senkou == null ? 52 : options.senkou;

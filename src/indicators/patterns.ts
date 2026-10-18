@@ -1,14 +1,7 @@
 import { Bar } from "../types";
 import { InvalidParameterError } from "../errors";
 
-export type CandlePattern =
-  | "bullish_engulfing"
-  | "bearish_engulfing"
-  | "hammer"
-  | "shooting_star"
-  | "doji"
-  | "morning_star"
-  | "evening_star";
+export type CandlePattern = "bullish_engulfing" | "bearish_engulfing" | "hammer" | "shooting_star" | "doji" | "morning_star" | "evening_star";
 
 export interface CandlePatternHit {
   /** Time of the bar that completes the pattern. */
@@ -66,8 +59,7 @@ export function candlePatterns(bars: Bar[], options: { trendLookback?: number } 
     const range = cur.high - cur.low;
     const upper = cur.high - Math.max(cur.open, cur.close);
     const lower = Math.min(cur.open, cur.close) - cur.low;
-    const trend: "up" | "down" | null =
-      i - 1 - lookback >= 0 ? (bars[i - 1].close < bars[i - 1 - lookback].close ? "down" : "up") : null;
+    const trend: "up" | "down" | null = i - 1 - lookback >= 0 ? (bars[i - 1].close < bars[i - 1 - lookback].close ? "down" : "up") : null;
 
     const add = (pattern: CandlePattern, bias: CandlePatternHit["bias"]) => {
       out.push({ time: cur.time, pattern, bias });
@@ -85,22 +77,10 @@ export function candlePatterns(bars: Bar[], options: { trendLookback?: number } 
 
     if (i >= 1) {
       const prev = bars[i - 1];
-      if (
-        prev.close < prev.open &&
-        cur.close > cur.open &&
-        cur.open <= prev.close &&
-        cur.close >= prev.open &&
-        body > bodies[i - 1]
-      ) {
+      if (prev.close < prev.open && cur.close > cur.open && cur.open <= prev.close && cur.close >= prev.open && body > bodies[i - 1]) {
         add("bullish_engulfing", "bullish");
       }
-      if (
-        prev.close > prev.open &&
-        cur.close < cur.open &&
-        cur.open >= prev.close &&
-        cur.close <= prev.open &&
-        body > bodies[i - 1]
-      ) {
+      if (prev.close > prev.open && cur.close < cur.open && cur.open >= prev.close && cur.close <= prev.open && body > bodies[i - 1]) {
         add("bearish_engulfing", "bearish");
       }
     }

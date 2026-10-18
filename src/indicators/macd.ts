@@ -65,9 +65,6 @@ export function macd(
     time: c.time,
     macd: macdLine[i],
     signal: signalLine[i],
-    histogram:
-      macdLine[i] !== null && signalLine[i] !== null
-        ? (macdLine[i] as number) - (signalLine[i] as number)
-        : null,
+    histogram: macdLine[i] !== null && signalLine[i] !== null ? (macdLine[i] as number) - (signalLine[i] as number) : null,
   }));
 }

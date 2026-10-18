@@ -5,10 +5,7 @@ export interface RsiResult {
   rsi: number | null;
 }
 
-export function rsi(
-  data: Bar[],
-  options: { period?: number; field?: "open" | "high" | "low" | "close" | "volume" } = {}
-): RsiResult[] {
+export function rsi(data: Bar[], options: { period?: number; field?: "open" | "high" | "low" | "close" | "volume" } = {}): RsiResult[] {
   const { period = 14, field = "close" } = options;
 
   if (period < 1) throw new Error("Period must be >= 1");

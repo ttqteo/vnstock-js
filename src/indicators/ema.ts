@@ -5,10 +5,7 @@ export interface EmaResult {
   ema: number | null;
 }
 
-export function ema(
-  data: Bar[],
-  options: { period: number; field?: "open" | "high" | "low" | "close" | "volume" }
-): EmaResult[] {
+export function ema(data: Bar[], options: { period: number; field?: "open" | "high" | "low" | "close" | "volume" }): EmaResult[] {
   const { period, field = "close" } = options;
 
   if (period < 1) throw new Error("Period must be >= 1");

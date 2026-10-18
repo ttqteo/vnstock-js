@@ -14,10 +14,7 @@ export interface SuperTrendResult {
   lowerBand: number | null;
 }
 
-export function superTrend(
-  data: Bar[],
-  options: SuperTrendOptions = {}
-): SuperTrendResult[] {
+export function superTrend(data: Bar[], options: SuperTrendOptions = {}): SuperTrendResult[] {
   var period = options.period == null ? 10 : options.period;
   var multiplier = options.multiplier == null ? 3 : options.multiplier;
 
@@ -60,14 +57,8 @@ export function superTrend(
       finalLower = basicLower;
     } else {
       var prevClose = data[i - 1].close;
-      finalUpper =
-        basicUpper < prevFinalUpper || prevClose > prevFinalUpper
-          ? basicUpper
-          : prevFinalUpper;
-      finalLower =
-        basicLower > prevFinalLower || prevClose < prevFinalLower
-          ? basicLower
-          : prevFinalLower;
+      finalUpper = basicUpper < prevFinalUpper || prevClose > prevFinalUpper ? basicUpper : prevFinalUpper;
+      finalLower = basicLower > prevFinalLower || prevClose < prevFinalLower ? basicLower : prevFinalLower;
     }
 
     var st: number;

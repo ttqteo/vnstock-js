@@ -5,10 +5,7 @@ export interface SmaResult {
   sma: number | null;
 }
 
-export function sma(
-  data: Bar[],
-  options: { period: number; field?: "open" | "high" | "low" | "close" | "volume" }
-): SmaResult[] {
+export function sma(data: Bar[], options: { period: number; field?: "open" | "high" | "low" | "close" | "volume" }): SmaResult[] {
   const { period, field = "close" } = options;
 
   if (period < 1) throw new Error("Period must be >= 1");

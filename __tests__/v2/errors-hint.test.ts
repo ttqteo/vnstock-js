@@ -1,11 +1,4 @@
-import {
-  DataUnavailableError,
-  InvalidParameterError,
-  InvalidSymbolError,
-  NotInitializedError,
-  RateLimitError,
-  VnstockError,
-} from "../../src/errors";
+import { DataUnavailableError, InvalidParameterError, InvalidSymbolError, NotInitializedError, RateLimitError, VnstockError } from "../../src/errors";
 import { closest } from "../../src/shared/suggest";
 
 describe("hints", () => {
@@ -78,8 +71,6 @@ describe("hints", () => {
     const e = new DataUnavailableError("symbols", cause);
     expect(e.code).toBe("DATA_UNAVAILABLE");
     expect(e.cause).toBe(cause);
-    expect(e.hint).toBe(
-      "Check network access to raw.githubusercontent.com, or pass storage that already holds the dataset."
-    );
+    expect(e.hint).toBe("Check network access to raw.githubusercontent.com, or pass storage that already holds the dataset.");
   });
 });

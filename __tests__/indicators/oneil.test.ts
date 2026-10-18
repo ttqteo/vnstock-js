@@ -46,12 +46,7 @@ describe("marketHealth follow-through day", () => {
 
   it("ignores a strong day after day 7", () => {
     const start = walk(25, 120, -0.8);
-    const bars = [
-      ...start,
-      bar(97, { low: 96.5 }),
-      ...Array.from({ length: 7 }, (_, i) => bar(97.2 + i * 0.05, { volume: 900 })),
-      bar(100, { volume: 2000 }),
-    ];
+    const bars = [...start, bar(97, { low: 96.5 }), ...Array.from({ length: 7 }, (_, i) => bar(97.2 + i * 0.05, { volume: 900 })), bar(100, { volume: 2000 })];
     const h = marketHealth(bars);
     expect(h.events.some((e) => e.type === "ftd")).toBe(false);
     expect(h.status).toBe("correction");

@@ -6,9 +6,7 @@ import { walk, bar, resetClock } from "./helpers";
 beforeEach(resetClock);
 
 function wellFormed(bars: Bar[]): boolean {
-  return bars.every(
-    (b) => b.low <= Math.min(b.open, b.close) && b.high >= Math.max(b.open, b.close) && b.low <= b.high
-  );
+  return bars.every((b) => b.low <= Math.min(b.open, b.close) && b.high >= Math.max(b.open, b.close) && b.low <= b.high);
 }
 
 function at(bars: Bar[], i: number) {

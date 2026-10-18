@@ -1,18 +1,12 @@
 import * as indicators from "../../src/indicators";
 
 describe("vnstock-js/indicators exports", () => {
-  it.each([
-    "supportResistance",
-    "extremeZones",
-    "candlePatterns",
-    "turtleSignals",
-    "marketHealth",
-    "volumeZScore",
-    "breakouts",
-    "swingPivots",
-  ])("exports %s as a function", (name) => {
-    expect(typeof (indicators as Record<string, unknown>)[name]).toBe("function");
-  });
+  it.each(["supportResistance", "extremeZones", "candlePatterns", "turtleSignals", "marketHealth", "volumeZScore", "breakouts", "swingPivots"])(
+    "exports %s as a function",
+    (name) => {
+      expect(typeof (indicators as Record<string, unknown>)[name]).toBe("function");
+    }
+  );
 
   it("keeps the existing indicators", () => {
     for (const name of ["sma", "ema", "rsi", "macd", "bollinger", "atr", "superTrend", "ichimoku", "ichimokuFutureCloud"]) {
