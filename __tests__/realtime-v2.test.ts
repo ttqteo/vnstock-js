@@ -23,6 +23,33 @@ jest.mock("ws", () => {
   };
 });
 
+// Node >= 22 has a global WebSocket, which the client prefers; hide it so these tests drive the ws mock.
+const globalWebSocket = (globalThis as any).WebSocket;
+beforeAll(() => {
+  delete (globalThis as any).WebSocket;
+});
+afterAll(() => {
+  if (globalWebSocket !== undefined) (globalThis as any).WebSocket = globalWebSocket;
+});
+
+describe("socket selection", () => {
+  it("prefers the global WebSocket over the ws package", () => {
+    const urls: string[] = [];
+    (globalThis as any).WebSocket = function FakeGlobal(this: any, url: string) {
+      urls.push(url);
+      this.close = jest.fn();
+    };
+    try {
+      const client = create({ url: "wss://example.test/rt" } as any);
+      client.connect();
+      expect(urls).toEqual(["wss://example.test/rt"]);
+      client.disconnect();
+    } finally {
+      delete (globalThis as any).WebSocket;
+    }
+  });
+});
+
 function openSocket() {
   mockInstance.readyState = 1;
   if (mockInstance.onopen) mockInstance.onopen();

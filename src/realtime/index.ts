@@ -7,18 +7,11 @@ export { RealtimeClientOptions } from "./types";
 
 const DEFAULT_URL = "wss://iboard-pushstream.ssi.com.vn/realtime";
 
+// Browsers and Node >= 22 ship a global WebSocket; older Node needs the ws package.
 function createWebSocket(url: string): any {
-  if (typeof window !== "undefined" && window.WebSocket) {
-    return new window.WebSocket(url);
-  }
-  var WS: any;
-  try {
-    WS = require("ws");
-  } catch (e) {
-    // The ESM build has no require; Node >= 22 ships a global WebSocket.
-    WS = typeof globalThis !== "undefined" ? (globalThis as any).WebSocket : undefined;
-    if (!WS) throw e;
-  }
+  var G: any = typeof globalThis !== "undefined" ? (globalThis as any).WebSocket : undefined;
+  if (G) return new G(url);
+  var WS = require("ws");
   return new WS(url);
 }
 

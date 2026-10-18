@@ -1,0 +1,94 @@
+import { gold, fx } from "../../src/client/commodity";
+import { Transport } from "../../src/transport";
+
+function transport(handler: (url: string) => unknown) {
+  const urls: string[] = [];
+  const t: Transport = {
+    async request<T>(c: any): Promise<T> {
+      urls.push(c.url);
+      return handler(c.url) as T;
+    },
+  };
+  return { t, urls };
+}
+
+// Captured 2026-07-30: BTMC quotes dong per chi, GiaVang.net thousand dong per chi; world 4064 USD/oz.
+const BTMC = {
+  DataList: {
+    Data: [
+      {
+        "@n_1": "VÀNG MIẾNG SJC (Vàng SJC)",
+        "@k_1": "24k",
+        "@h_1": "999.9",
+        "@pb_1": "12300000",
+        "@ps_1": "12500000",
+        "@pt_1": "4064",
+        "@d_1": "30/07/2026 09:41",
+      },
+      { "@n_2": "NHẪN TRÒN TRƠN", "@k_2": "24k", "@h_2": "999.9", "@pb_2": "11,950,000", "@ps_2": "0", "@pt_2": "4064", "@d_2": "30/07/2026 09:41" },
+    ],
+  },
+};
+const GIAVANG = { data: [{ type_code: "VNGSJC", type: "VÀNG MIẾNG SJC", buy: 12300, sell: 12500, alter_buy: 30, alter_sell: 50, update_time: 1785405665 }] };
+
+describe("gold", () => {
+  it("returns BTMC prices in dong per luong", async () => {
+    const { t } = transport(() => BTMC);
+    const r = await gold(t);
+    expect(r.source).toBe("btmc");
+    expect(r.unit).toBe("VND/luong");
+    expect(r.items[0]).toMatchObject({
+      name: "VÀNG MIẾNG SJC (Vàng SJC)",
+      karat: "24k",
+      buy: 123000000,
+      sell: 125000000,
+      updatedAt: "2026-07-30T09:41:00+07:00",
+    });
+    for (const it of r.items) {
+      if (it.buy === null) continue;
+      expect(it.buy).toBeGreaterThan(5e7);
+      expect(it.buy).toBeLessThan(5e8);
+    }
+    expect(r.items[1]).toMatchObject({ buy: 119500000, sell: null });
+  });
+
+  it("falls back to GiaVang.net and converts thousand dong per chi", async () => {
+    const { t, urls } = transport((url) => {
+      if (url.includes("btmc")) throw new Error("down");
+      return GIAVANG;
+    });
+    const r = await gold(t);
+    expect(r.source).toBe("giavangnet");
+    expect(r.items[0]).toMatchObject({ code: "VNGSJC", buy: 123000000, sell: 125000000, buyChange: 300000, updatedAt: "2026-07-30T17:01:05+07:00" });
+    expect(r.items[0].buy).toBeGreaterThan(5e7);
+    expect(r.items[0].buy).toBeLessThan(5e8);
+    expect(urls).toHaveLength(2);
+  });
+
+  it("honours an explicit source", async () => {
+    const { t, urls } = transport(() => GIAVANG);
+    expect((await gold(t, { source: "giavangnet" })).source).toBe("giavangnet");
+    expect(urls.every((u) => u.includes("giavang"))).toBe(true);
+  });
+});
+
+describe("fx", () => {
+  it("returns Vietcombank rates as numbers in dong", async () => {
+    const { t, urls } = transport(() => ({
+      Data: [
+        { currencyCode: "USD", currencyName: "US DOLLAR", cash: "25,880.00", transfer: "25,910.00", sell: "26,270.00" },
+        { currencyCode: "KWD", currencyName: "KUWAITI DINAR", cash: "-", transfer: "84,500.12", sell: "87,800.00" },
+      ],
+    }));
+    const rates = await fx(t, { date: "2026-10-14" });
+    expect(urls[0]).toBe("https://www.vietcombank.com.vn/api/exchangerates?date=2026-10-14");
+    expect(rates[0]).toEqual({ currencyCode: "USD", currencyName: "US DOLLAR", buyCash: 25880, buyTransfer: 25910, sell: 26270 });
+    expect(rates[1].buyCash).toBeNull();
+  });
+
+  it("defaults to today in ICT", async () => {
+    const { t, urls } = transport(() => ({ Data: [] }));
+    await fx(t, { now: Date.parse("2026-10-14T18:00:00Z") });
+    expect(urls[0]).toContain("date=2026-10-15");
+  });
+});
