@@ -4,7 +4,100 @@ import { InvalidParameterError } from "../errors";
 import { VCI_COMPANY_URL } from "../shared/constants";
 import { ScreenFilter, ScreenResult } from "../models/screening";
 import { SymbolRatios } from "../models/ratios";
-import { applyFilters, needsUpstream, pool, mergePrebuilt } from "../core/stock/screening";
+
+/**
+ * Fields the price board already carries, so filtering on them costs nothing extra. Everything
+ * else needs one request per symbol, which is what makes the upstream answer 429.
+ */
+const BOARD_FIELDS = ["price", "priceChange", "changePercent", "volume", "value", "exchange", "symbol"];
+
+/**
+ * Quarterly fundamentals of the prebuilt ratios file; with it loaded, filtering on these costs
+ * nothing either. PE, PB, PS and marketCap move with the price, so they always come per symbol.
+ */
+const PREBUILT_FIELDS = ["roe", "roa", "roic", "grossMargin", "ebitMargin", "currentRatio", "quickRatio", "debtToEquity", "dividendYield", "shares"];
+
+export function isBoardField(field: string): boolean {
+  return BOARD_FIELDS.includes(field);
+}
+
+export function isPrebuiltField(field: string): boolean {
+  return PREBUILT_FIELDS.includes(field);
+}
+
+/** True when the field can only come from a per-symbol request. */
+export function needsUpstream(field: string, hasPrebuilt: boolean): boolean {
+  if (isBoardField(field)) return false;
+  if (hasPrebuilt && isPrebuiltField(field)) return false;
+  return true;
+}
+
+/** Keeps rows passing every filter (missing values fail), then sorts and limits. */
+export function applyFilters<T extends Record<string, unknown>>(
+  data: T[],
+  filters: ScreenFilter[],
+  options: { sortBy?: string; order?: "asc" | "desc"; limit?: number } = {}
+): T[] {
+  let result = data.filter((item) =>
+    filters.every((f) => {
+      const val = item[f.field] as number | string | null | undefined;
+      if (val === null || val === undefined) return false;
+      switch (f.operator) {
+        case "<":
+          return val < f.value;
+        case ">":
+          return val > f.value;
+        case "<=":
+          return val <= f.value;
+        case ">=":
+          return val >= f.value;
+        case "=":
+          return val === f.value;
+        default:
+          return true;
+      }
+    })
+  );
+  if (options.sortBy) {
+    const sortBy = options.sortBy;
+    const dir = options.order === "asc" ? 1 : -1;
+    result.sort((a, b) => ((a[sortBy] as number) - (b[sortBy] as number)) * dir);
+  }
+  if (options.limit && options.limit > 0) result = result.slice(0, options.limit);
+  return result;
+}
+
+/** Runs `fn` over `items` with at most `size` in flight, results in input order. */
+export async function pool<T, R>(items: T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let cursor = 0;
+  async function worker(): Promise<void> {
+    while (cursor < items.length) {
+      const index = cursor++;
+      out[index] = await fn(items[index]);
+    }
+  }
+  const workers = [];
+  for (let i = 0; i < Math.max(1, Math.min(size, items.length)); i++) workers.push(worker());
+  await Promise.all(workers);
+  return out;
+}
+
+/** Applies the prebuilt quarterly figures; leaves price-derived ones alone. */
+export function mergePrebuilt(row: ScreenResult, r: SymbolRatios | undefined): void {
+  if (!r) return;
+  row.roe = r.roe;
+  row.roa = r.roa;
+  row.roic = r.roic;
+  row.grossMargin = r.grossMargin;
+  row.ebitMargin = r.ebitMargin;
+  row.currentRatio = r.currentRatio;
+  row.quickRatio = r.quickRatio;
+  row.debtToEquity = r.debtToEquity;
+  row.dividendYield = r.dividendYield;
+  row.shares = r.shares;
+  row.ratioPeriod = r.period;
+}
 
 /** Comparisons on one field. Ratios are fractions (roe 0.15 is 15%), money is in dong. */
 export interface WhereClause {
@@ -97,7 +190,8 @@ function quoteToRow(q: Quote): ScreenRow {
   };
 }
 
-function mergeStatistics(row: ScreenRow, s: any): void {
+/** Applies one per-symbol statistics row; market cap is already in dong. */
+export function mergeStatistics(row: ScreenRow, s: any): void {
   if (!s) return;
   row.pe = num(s.pe);
   row.pb = num(s.pb);

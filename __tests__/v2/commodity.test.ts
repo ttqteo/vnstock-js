@@ -92,3 +92,24 @@ describe("fx", () => {
     expect(urls[0]).toContain("date=2026-10-15");
   });
 });
+
+describe("gold edge cases (from the v1 gold tests)", () => {
+  it("returns no items for an empty payload", async () => {
+    expect((await gold(transport(() => ({ data: [] })).t, { source: "giavangnet" })).items).toEqual([]);
+    expect((await gold(transport(() => ({})).t, { source: "btmc" })).items).toEqual([]);
+  });
+
+  it("does not fall back when BTMC is forced", async () => {
+    const { t, urls } = transport((url) => {
+      if (url.includes("btmc")) throw new Error("down");
+      return GIAVANG;
+    });
+    await expect(gold(t, { source: "btmc" })).rejects.toThrow("down");
+    expect(urls).toHaveLength(1);
+  });
+
+  it("keeps only the mapped fields", async () => {
+    const [item] = (await gold(transport(() => ({ data: [{ ...GIAVANG.data[0], buy_min: 1, histories: [] }] })).t, { source: "giavangnet" })).items;
+    expect(Object.keys(item).sort()).toEqual(["buy", "buyChange", "code", "karat", "name", "sell", "sellChange", "updatedAt"]);
+  });
+});

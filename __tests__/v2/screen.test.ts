@@ -1,4 +1,16 @@
-import { screen, toFilters, parseSort, statisticsFetcher, ScreenSource } from "../../src/client/screen";
+import {
+  screen,
+  toFilters,
+  parseSort,
+  statisticsFetcher,
+  ScreenSource,
+  applyFilters,
+  isBoardField,
+  isPrebuiltField,
+  needsUpstream,
+  pool,
+  mergeStatistics,
+} from "../../src/client/screen";
 import { InvalidParameterError } from "../../src/errors";
 import { Quote } from "../../src/types";
 import { SymbolRatios } from "../../src/models/ratios";
@@ -174,5 +186,85 @@ describe("statisticsFetcher", () => {
       },
     });
     expect(await fetcher("FPT")).toBeNull();
+  });
+});
+
+// Restated from the v1 screening tests: the shared filter code now lives in src/client/screen.ts.
+
+describe("applyFilters", () => {
+  const rows = [
+    { symbol: "A", pe: 10, roe: 0.2, exchange: "HOSE" },
+    { symbol: "B", pe: 15, roe: 0.1, exchange: "HNX" },
+    { symbol: "C", pe: 20, roe: null as number | null, exchange: "HOSE" },
+  ];
+
+  it("supports every operator and treats a missing value as failing", () => {
+    expect(applyFilters(rows, [{ field: "pe", operator: "<", value: 15 }]).map((r) => r.symbol)).toEqual(["A"]);
+    expect(applyFilters(rows, [{ field: "pe", operator: ">", value: 15 }]).map((r) => r.symbol)).toEqual(["C"]);
+    expect(applyFilters(rows, [{ field: "pe", operator: "<=", value: 15 }]).map((r) => r.symbol)).toEqual(["A", "B"]);
+    expect(applyFilters(rows, [{ field: "pe", operator: ">=", value: 15 }]).map((r) => r.symbol)).toEqual(["B", "C"]);
+    expect(applyFilters(rows, [{ field: "exchange", operator: "=", value: "HNX" }]).map((r) => r.symbol)).toEqual(["B"]);
+    expect(applyFilters(rows, [{ field: "roe", operator: ">", value: 0 }]).map((r) => r.symbol)).toEqual(["A", "B"]);
+  });
+
+  it("ANDs criteria, keeps everything without filters, sorts and limits", () => {
+    expect(
+      applyFilters(rows, [
+        { field: "pe", operator: "<", value: 20 },
+        { field: "exchange", operator: "=", value: "HOSE" },
+      ]).map((r) => r.symbol)
+    ).toEqual(["A"]);
+    expect(applyFilters(rows, [])).toHaveLength(3);
+    expect(applyFilters(rows, [], { sortBy: "pe" }).map((r) => r.symbol)).toEqual(["C", "B", "A"]);
+    expect(applyFilters(rows, [], { sortBy: "pe", order: "asc" }).map((r) => r.symbol)).toEqual(["A", "B", "C"]);
+    expect(applyFilters(rows, [], { limit: 2 })).toHaveLength(2);
+  });
+});
+
+describe("field cost", () => {
+  it("knows which fields the board carries and which need the prebuilt file or a request", () => {
+    expect(isBoardField("price")).toBe(true);
+    expect(isBoardField("value")).toBe(true);
+    expect(isBoardField("pe")).toBe(false);
+    expect(isPrebuiltField("roe")).toBe(true);
+    expect(needsUpstream("roe", true)).toBe(false);
+    expect(needsUpstream("roe", false)).toBe(true);
+    expect(needsUpstream("pe", true)).toBe(true);
+  });
+});
+
+describe("pool", () => {
+  it("never exceeds its concurrency and keeps results in input order", async () => {
+    let inFlight = 0;
+    let peak = 0;
+    const out = await pool([30, 10, 20, 5, 15], 2, async (ms) => {
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      await new Promise((r) => setTimeout(r, ms));
+      inFlight--;
+      return ms * 2;
+    });
+    expect(peak).toBeLessThanOrEqual(2);
+    expect(out).toEqual([60, 20, 40, 10, 30]);
+    expect(await pool([], 3, async (x) => x)).toEqual([]);
+  });
+});
+
+describe("mergeStatistics", () => {
+  const row = () => ({ symbol: "A", marketCap: 0, pe: null, debtToEquity: null }) as any;
+
+  it("keeps market cap in dong and accepts either spelling of debt to equity", () => {
+    const r = row();
+    mergeStatistics(r, { marketCap: 185e12, debtPerEquity: 0.4, pe: 12 });
+    expect(r).toMatchObject({ marketCap: 185e12, debtToEquity: 0.4, pe: 12 });
+  });
+
+  it("leaves the row untouched without statistics and rejects non-finite numbers", () => {
+    const r = row();
+    mergeStatistics(r, null);
+    expect(r.pe).toBeNull();
+    mergeStatistics(r, { pe: NaN, roe: Infinity });
+    expect(r.pe).toBeNull();
+    expect(r.roe).toBeNull();
   });
 });

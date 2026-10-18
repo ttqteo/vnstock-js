@@ -5,27 +5,31 @@ import * as os from "os";
 import * as path from "path";
 import { pathToFileURL } from "url";
 
-// Bundles the root entry the way tsup does for dist/index.mjs, so the ESM build has no `require`.
-const outfile = path.join(__dirname, "..", "..", "node_modules", ".cache", "vnstock-esm-test", "index.mjs");
+// Bundles entries the way tsup does for dist/*.mjs, so the ESM build has no `require`.
+const outDir = path.join(__dirname, "..", "..", "node_modules", ".cache", "vnstock-esm-test");
+const ENTRIES: Record<string, string> = { index: "src/index.ts", node: "src/node/index.ts", realtime: "src/realtime/index.ts" };
 
 beforeAll(() => {
-  buildSync({
-    entryPoints: ["src/index.ts"],
-    bundle: true,
-    format: "esm",
-    platform: "node",
-    packages: "external",
-    outfile,
-    logLevel: "silent",
-  });
+  for (const name of Object.keys(ENTRIES)) {
+    buildSync({
+      entryPoints: [ENTRIES[name]],
+      bundle: true,
+      format: "esm",
+      platform: "node",
+      packages: "external",
+      outfile: path.join(outDir, name + ".mjs"),
+      logLevel: "silent",
+    });
+  }
 });
 
-function runModule(script: string): string {
+function runModule(entry: string, script: string): string {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "vnstock-esm-"));
   try {
-    const code = `const m = await import(${JSON.stringify(pathToFileURL(outfile).href)});\n${script}`;
+    const url = pathToFileURL(path.join(outDir, entry + ".mjs")).href;
+    const code = `const m = await import(${JSON.stringify(url)});\n${script}`;
     return execFileSync(process.execPath, ["--input-type=module", "-e", code], {
-      env: { ...process.env, HOME: home, USERPROFILE: home },
+      env: { ...process.env, HOME: home, USERPROFILE: home, VNSTOCK_TEST_DIR: home },
       encoding: "utf8",
     }).trim();
   } finally {
@@ -33,23 +37,24 @@ function runModule(script: string): string {
   }
 }
 
-describe("ESM root entry", () => {
-  it("imports without touching require", () => {
-    expect(runModule("console.log(typeof m.watchlist, typeof m.RealtimeClient);")).toBe("object function");
+describe("ESM builds", () => {
+  it("import the root entry without touching require", () => {
+    expect(runModule("index", "console.log(typeof m.vn.stock, typeof m.createClient);")).toBe("function function");
   });
 
-  it("keeps the file watchlist working", () => {
-    const out = runModule("await m.watchlist.create('t'); await m.watchlist.add('t', 'FPT'); console.log(JSON.stringify(await m.watchlist.list('t')));");
-    expect(out).toBe('["FPT"]');
+  it("keep file storage working from vnstock-js/node", () => {
+    const out = runModule("node", "const s = m.fileStorage(process.env.VNSTOCK_TEST_DIR + '/store'); await s.set('k', 'v'); console.log(await s.get('k'));");
+    expect(out).toBe("v");
   });
 
-  it("falls back to the global WebSocket for realtime", () => {
+  it("let realtime fall back to the global WebSocket", () => {
     const out = runModule(
+      "realtime",
       [
         "globalThis.WebSocket = class { constructor(url) { globalThis.wsUrl = url; } close() {} };",
         "const c = new m.RealtimeClient({ url: 'wss://example.test/rt' });",
         "c.connect(); c.disconnect();",
-        "console.log(globalThis.wsUrl); process.exit(0);",
+        "console.log(globalThis.wsUrl);",
       ].join("\n")
     );
     expect(out).toBe("wss://example.test/rt");
