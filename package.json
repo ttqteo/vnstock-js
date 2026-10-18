@@ -2,7 +2,44 @@
   "name": "vnstock-js",
   "version": "1.5.1",
   "main": "dist/index.js",
+  "module": "dist/index.mjs",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./indicators": {
+      "types": "./dist/indicators.d.ts",
+      "import": "./dist/indicators.mjs",
+      "require": "./dist/indicators.js"
+    },
+    "./proxy": {
+      "types": "./dist/proxy.d.ts",
+      "import": "./dist/proxy.mjs",
+      "require": "./dist/proxy.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.mjs",
+      "require": "./dist/node.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "indicators": [
+        "dist/indicators.d.ts"
+      ],
+      "proxy": [
+        "dist/proxy.d.ts"
+      ],
+      "node": [
+        "dist/node.d.ts"
+      ]
+    }
+  },
   "bin": {
     "vnstock": "bin/vnstock"
   },
@@ -15,8 +52,8 @@
   "scripts": {
     "prepare": "husky",
     "clean": "rimraf dist",
-    "build": "npm run clean && tsc",
-    "dev": "tsc --watch",
+    "build": "npm run clean && tsup",
+    "dev": "tsup --watch",
     "test": "jest",
     "test:unit": "jest",
     "test:integration": "cross-env INTEGRATION=1 jest --runInBand",
@@ -83,6 +120,7 @@
     "rimraf": "^5.0.10",
     "ts-jest": "^29.2.5",
     "ts-node": "^10.9.2",
+    "tsup": "^9.0.0",
     "typescript": "^5.6.2"
   },
   "dependencies": {
