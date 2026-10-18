@@ -50,7 +50,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "prepare": "husky",
+    "prepare": "husky && npm run build",
     "clean": "rimraf dist",
     "build": "npm run clean && tsup",
     "dev": "tsup --watch",
