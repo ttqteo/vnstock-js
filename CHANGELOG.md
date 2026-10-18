@@ -1,5 +1,43 @@
 # Changelog
 
+## Chưa phát hành (2.0.0)
+
+Bản 2.0.0 làm lại API từ đầu. Mục này ghi phần đã xong của mốc M1 (nền tảng, chỉ báo, client mới, gỡ v1). Hướng dẫn nâng cấp chi tiết sẽ nằm trong MIGRATION.md.
+
+### Thay đổi không tương thích
+
+- **API mới**: `import { vn, createClient } from 'vnstock-js'`. `vn.stock('FPT')` trả về một handle với `price()`, `history()`, `company()`, `financials()`, `foreign()`, `context()`, `prompt()`, `patterns()`. `vn.index('VNINDEX')` có `price()`, `history()`, `context()`, `health()`. Cấp client có `prices`, `market`, `screen`, `search`, `symbols`, `calendar`, `gold`, `fx`, `news`, `topMovers`.
+- **Gỡ API v1**: default export, class `Vnstock`, `stock`, `commodity`, `market`, `news`, các hàm easy mode (`quickQuote`, `recentHistory`, `compareSymbols`, `topMovers`), `watchlist`, `realtime` và chỉ báo ở entry gốc không còn nữa.
+- **Không còn `init()`**: danh mục mã, lịch nghỉ và tỷ số quý được tải ở lần dùng đầu, qua một `Storage` (mặc định trong bộ nhớ, `fileStorage()` ở `vnstock-js/node`). `NotInitializedError` bị gỡ.
+- **Tiền tính bằng đồng**: giá cổ phiếu, giá trị giao dịch, vốn hóa, dòng tiền khối ngoại và thanh khoản thị trường trước là nghìn đồng hoặc tỷ đồng, nay là đồng. Chỉ số vẫn là điểm. Realtime cũng trả giá bằng đồng.
+- **Nến dùng `time`** thay cho `date`, theo giờ Việt Nam: `2026-10-16` cho nến ngày, `2026-10-16T09:15:00+07:00` cho nến trong phiên.
+- **Khoảng thời gian và khung nến**: `history('6mo')` hoặc `history({ from, to, interval })`. Range `1d 5d 1mo 3mo 6mo ytd 1y 2y 5y max`, interval `1m 5m 15m 30m 1h 1d 1w 1mo`. Range kiểu cũ như `6m` báo lỗi kèm gợi ý.
+- **Chỉ báo chuyển sang `vnstock-js/indicators`**, nhận `Bar[]` và trả kết quả theo `time`.
+- **Sàng lọc** dùng `where: { pe: { lt: 15 } }` và `sort: '-roe'` thay cho `filters`, `sortBy`, `order`. Truyền `filters` sẽ báo lỗi kèm gợi ý.
+- **Tham số luôn là `symbol`**. MCP vẫn giữ tên 22 tool; `screen_stocks` nhận thêm `where` và `sort`, `get_financials` nhận thêm `ratios`.
+- **Gỡ axios và date-fns**: mọi request đi qua `fetch` có sẵn. Cần Node 18 trở lên.
+
+### Mới
+
+- **Proxy cho trình duyệt** ở `vnstock-js/proxy`: `nextHandler()`, `workerHandler()`, `expressHandler()`. Chỉ chuyển tiếp tới hai host VietCap theo danh sách đường dẫn cố định, chặn đường dẫn lạ (kể cả `%2e%2e`) và trả 502 khi nguồn không phản hồi.
+- **Gộp nến phía client** cho 5m, 15m, 30m, 1w, 1mo.
+- **Chỉ báo mới**: vùng hỗ trợ/kháng cự (`supportResistance`), vùng quá mua/quá bán theo RSI và Bollinger (`extremeZones`), bảy mẫu nến đảo chiều (`candlePatterns`), tín hiệu Turtle chỉ mua (`turtleSignals`), sức khỏe thị trường theo phương pháp của William O'Neil (`marketHealth`), z-score khối lượng, breakout có xác nhận khối lượng, điểm xoay (`swingPivots`) và `patternReport` gộp tất cả.
+- **Báo cáo tài chính** trả `{ unit: 'VND', fields, rows }` theo năm hoặc quý, kèm lịch sử tỷ số.
+- **Giá vàng** trả đồng/lượng (BTMC, dự phòng GiaVang.net); tỷ giá Vietcombank trả số.
+- **Lỗi có `hint`**: mã gõ sai nhận `Did you mean "FPT"?`, lỗi tải dữ liệu chỉ ra cách khắc phục.
+- **Build kép**: CommonJS (`.js`) và ESM (`.mjs`) cho `vnstock-js`, `vnstock-js/indicators`, `vnstock-js/proxy`, `vnstock-js/node`. Bản ESM nạp được trên Node, bundle cho trình duyệt không cần `fs`, `os`, `path`, `ws`.
+- **Cài từ git**: `prepare` tự build `dist`, nên cài từ một commit trên GitHub cũng dùng được.
+- **AGENTS.md** cho coding agent, và `npm run check-docs` kiểm tra mọi khối code trong README và AGENTS.md cùng `@example` của mọi API công khai, chạy trong CI.
+- **Ghi lịch sử khối ngoại hằng ngày**: script `record-foreign` và workflow ghi `data/foreign/YYYY/MM/DD.json` bằng đồng.
+
+### Sửa
+
+- **Độ mạnh xu hướng không còn phụ thuộc mức giá**: trước đây cùng một xu hướng 0,2%/phiên cho độ mạnh khác nhau giữa mã giá 5 nghìn và mã giá 125 nghìn, và luôn chạm 1 khi giá tính bằng đồng. Nay độ dốc được tính theo phần trăm của EMA20.
+- **CLI không còn crash khi thoát trên Windows** (`UV_HANDLE_CLOSING`) sau khi gọi mạng.
+- **Các script ts-node** (`update-symbols`, `update-ratios`, `record-foreign`) chạy lại được sau khi chuyển sang ES2020.
+- **Ngày của sự kiện doanh nghiệp, cổ đông, tin tức** đọc theo giờ Việt Nam thay vì giờ máy chạy.
+- **Watchlist** vẫn đọc file `~/.vnstock-js/watchlist.json` cũ.
+
 ## Chưa phát hành
 
 ### Sửa: `stock.quote` bỏ qua ngày bắt đầu
