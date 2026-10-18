@@ -22,6 +22,7 @@ export interface ContextInput {
 
 const INDEX_SYMBOLS = ["VNINDEX", "VN30", "VN100", "HNXINDEX", "HNX30", "HNXUPCOMINDEX"];
 
+/** Rounds to 3 decimals; not a unit change. */
 function round3(n: number): number {
   return Math.round(n * 1000) / 1000;
 }

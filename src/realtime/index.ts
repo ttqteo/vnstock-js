@@ -17,25 +17,26 @@ function createWebSocket(url: string): any {
 
 export function parseData(str: string): RealtimeQuote {
   var parts = str.split("|");
+  // Prices and the matched change arrive in dong and stay that way.
 
   try {
     return {
       exchange: parts[0] || "",
       symbol: (parts[1] || "").split("#")[1] || "",
       bidPrices: [
-        { price: Number(parts[2]) / 1000, volume: Number(parts[3]) },
-        { price: Number(parts[4]) / 1000, volume: Number(parts[5]) },
-        { price: Number(parts[6]) / 1000, volume: Number(parts[7]) },
+        { price: Number(parts[2]), volume: Number(parts[3]) },
+        { price: Number(parts[4]), volume: Number(parts[5]) },
+        { price: Number(parts[6]), volume: Number(parts[7]) },
       ],
       askPrices: [
-        { price: Number(parts[22]) / 1000, volume: Number(parts[23]) },
-        { price: Number(parts[24]) / 1000, volume: Number(parts[25]) },
-        { price: Number(parts[26]) / 1000, volume: Number(parts[27]) },
+        { price: Number(parts[22]), volume: Number(parts[23]) },
+        { price: Number(parts[24]), volume: Number(parts[25]) },
+        { price: Number(parts[26]), volume: Number(parts[27]) },
       ],
       matched: {
-        price: Number(parts[42]) / 1000,
+        price: Number(parts[42]),
         volume: Number(parts[43]),
-        change: Number(parts[52]) / 1000,
+        change: Number(parts[52]),
         changePercent: Number(parts[53]) / 100,
       },
       totalBuyVolume: Number(parts[48]) || 0,
@@ -46,10 +47,7 @@ export function parseData(str: string): RealtimeQuote {
       lastUpdated: Number(parts[65]) || 0,
     };
   } catch (err) {
-    throw new ParseError(
-      "Failed to parse realtime data: " + (err instanceof Error ? err.message : String(err)),
-      err instanceof Error ? err : undefined
-    );
+    throw new ParseError("Failed to parse realtime data: " + (err instanceof Error ? err.message : String(err)), err instanceof Error ? err : undefined);
   }
 }
 
@@ -159,8 +157,7 @@ export class RealtimeClient extends EventEmitter {
           if (msg && msg.error) {
             self.emit("error", new Error(String(msg.error)));
           }
-        } catch (_e) {
-        }
+        } catch (_e) {}
         return;
       }
     };

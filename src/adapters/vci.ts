@@ -70,7 +70,7 @@ function tsToDate(ts: number | string | null | undefined): string {
   }
   var n = typeof ts === "number" ? ts : Number(ts);
   if (!isFinite(n) || n <= 0) return "";
-  if (n < 1e12) n = n * 1000;
+  if (n < 1e12) n = n * 1000; // seconds to ms
   var d = new Date(n);
   if (isNaN(d.getTime())) return "";
   return d.toISOString().substring(0, 10);
@@ -100,6 +100,7 @@ interface CacheEntry {
   expiresAt: number;
 }
 
+// Cache lifetimes in ms.
 const CACHE_TTL_METRICS = 60 * 60 * 1000;
 const CACHE_TTL_ICB = 60 * 60 * 1000;
 const CACHE_TTL_SEARCH_BAR = 30 * 60 * 1000;
@@ -180,6 +181,7 @@ export class VciAdapter implements StockDataAdapter {
    */
   async fetchBars(params: BarsParams): Promise<Record<string, Bar[]>> {
     const { symbols, frame } = params;
+    // VCI takes unix seconds.
     const from = Date.parse(params.from + "T00:00:00Z") / 1000;
     const to = Date.parse(params.to + "T23:59:59Z") / 1000;
     const ownWindow = params.countBack === undefined;

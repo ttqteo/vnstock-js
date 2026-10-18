@@ -10,7 +10,6 @@ import {
   newsTransformConfig,
 } from "../pipeline/transform/configs/company";
 import { CompanyProfile, Shareholder, Officer, CorporateEvent, StockNews } from "../models/normalized";
-import { ictDate } from "../shared/time";
 
 export type { CompanyProfile, Shareholder, Officer, CorporateEvent, StockNews } from "../models/normalized";
 
@@ -28,17 +27,8 @@ export interface Company {
   news(): Promise<StockNews[]>;
 }
 
-function toDate(v: unknown): unknown {
-  if (typeof v === "number" && isFinite(v) && v > 0) return ictDate(v > 1e12 ? v / 1000 : v);
-  if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v)) return v.substring(0, 10);
-  return v;
-}
-
-/** The v1 field renames, without the v1 price division and with dates read in ICT. */
 function transform<T>(raw: any, config: TransformConfig): T {
-  const out = applyTransform(raw || {}, { ...config, priceFields: [], dateFields: [] });
-  for (const f of config.dateFields) if (f in out) out[f] = toDate(out[f]);
-  return out as unknown as T;
+  return applyTransform(raw || {}, config) as unknown as T;
 }
 
 /**

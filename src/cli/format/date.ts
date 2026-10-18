@@ -1,4 +1,4 @@
-var VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+var VN_OFFSET_MS = 7 * 60 * 60 * 1000; // UTC+7 in ms
 
 export function formatDate(d: Date): string {
   var y = d.getUTCFullYear();

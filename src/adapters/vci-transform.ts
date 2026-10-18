@@ -35,6 +35,7 @@ export function toBars(raw: any, frame: SourceFrame): Bar[] {
   return out;
 }
 
+/** Rounds to 3 decimals; not a unit change. */
 function round3(n: number): number {
   return Math.round(n * 1000) / 1000;
 }

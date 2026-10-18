@@ -3,28 +3,51 @@ import { BarsParams } from "../adapters/types";
 import { InvalidParameterError } from "../errors";
 import { ictToday, isIndexSymbol } from "../shared/time";
 import { computeBreadth, classifyRegime, liquiditySignal } from "../core/market/aggregate";
-import {
-  Exchange,
-  MarketBreadth,
-  MarketRegime,
-  IndexSnapshot,
-  ForeignFlow as V1ForeignFlow,
-  MarketForeignFlow as V1MarketForeignFlow,
-  MarketLiquidity as V1MarketLiquidity,
-} from "../models/market";
+import { Exchange, MarketBreadth, MarketRegime, IndexSnapshot } from "../models/market";
 
 export type { Exchange, MarketBreadth, MarketRegime, IndexSnapshot } from "../models/market";
 
-/** Every money field of the v2 market module is in dong. */
+/** Every money field of the market module is in dong. */
 export type VndUnit = "VND";
 
-export type ForeignFlow = Omit<V1ForeignFlow, "unit"> & { unit: VndUnit };
-export type MarketForeignFlow = Omit<V1MarketForeignFlow, "unit" | "topNetBuy" | "topNetSell"> & {
+export interface ForeignFlow {
+  symbol: string;
+  date: string;
+  buyVolume: number;
+  sellVolume: number;
+  netVolume: number;
+  /** Volume x average price, in dong. */
+  buyValue: number;
+  sellValue: number;
+  netValue: number;
+  unit: VndUnit;
+}
+
+export interface MarketForeignFlow {
+  exchange: Exchange | "ALL";
+  date: string;
+  buyVolume: number;
+  sellVolume: number;
+  netVolume: number;
+  buyValue: number;
+  sellValue: number;
+  netValue: number;
   topNetBuy: ForeignFlow[];
   topNetSell: ForeignFlow[];
   unit: VndUnit;
-};
-export type MarketLiquidity = Omit<V1MarketLiquidity, "unit"> & { unit: VndUnit };
+}
+
+export interface MarketLiquidity {
+  index: string;
+  date: string;
+  /** Session turnover in dong. */
+  value: number;
+  /** Previous session turnover, null when history is too short. */
+  valuePrevious: number | null;
+  changePercent: number | null;
+  volume: number;
+  unit: VndUnit;
+}
 
 export interface MarketOverview {
   date: string;
@@ -67,6 +90,7 @@ const EXCHANGES: Exchange[] = ["HOSE", "HNX", "UPCOM"];
 const DEFAULT_INDEX = "VNINDEX";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Rounds to 3 decimals; not a unit change. */
 function round3(n: number): number {
   return Math.round(n * 1000) / 1000;
 }

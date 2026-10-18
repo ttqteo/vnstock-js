@@ -4,7 +4,7 @@ import * as path from "path";
 import { createTransport } from "../transport";
 
 var REGISTRY_URL = "https://registry.npmjs.org/vnstock-js/latest";
-var TTL_MS = 24 * 60 * 60 * 1000;
+var TTL_MS = 24 * 60 * 60 * 1000; // one day in ms
 var FETCH_TIMEOUT_MS = 2000;
 // One quick attempt: the banner is a nicety and must never slow a command down.
 var registry = createTransport({ timeout: FETCH_TIMEOUT_MS, retries: 0 });

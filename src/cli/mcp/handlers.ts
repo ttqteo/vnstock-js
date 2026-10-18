@@ -6,6 +6,7 @@ import { textResponse, errorResponse, McpToolResponse } from "./formatters";
 import { TTLCache, QUOTE_TTL_MS, AI_CONTEXT_TTL_MS } from "./cache";
 import { money, price } from "../format/money";
 import { Watchlist } from "../../watchlist";
+import { fileStorage } from "../../node";
 import { ictToday } from "../../shared/time";
 
 export type Handler = (args: any) => Promise<McpToolResponse>;
@@ -83,7 +84,8 @@ function whereFrom(args: any): Record<string, WhereClause> | string {
 export function createHandlers(client: Client, options: { watchlist?: Watchlist } = {}): Record<string, Handler> {
   const quoteCache = new TTLCache<Quote>(QUOTE_TTL_MS);
   const aiCache = new TTLCache<any>(AI_CONTEXT_TTL_MS);
-  const watchlist = options.watchlist || new Watchlist();
+  // Same file as v1: ~/.vnstock-js/watchlist.json.
+  const watchlist = options.watchlist || new Watchlist(fileStorage());
 
   async function handleGetQuote(args: any): Promise<McpToolResponse> {
     var symbol = symbolArg(args);
