@@ -110,6 +110,12 @@ describe("Error taxonomy", () => {
       const err = new InvalidSymbolError("BAD");
       expect(err).toBeInstanceOf(VnstockError);
     });
+
+    it("accepts an optional suggestion", () => {
+      const err = new InvalidSymbolError("FTP", "FPT");
+      expect(err.hint).toContain("FPT");
+      expect(new InvalidSymbolError("FTP").hint).toBeUndefined();
+    });
   });
 
   describe("InvalidParameterError", () => {
@@ -174,5 +180,10 @@ describe("DataUnavailableError", () => {
     expect(err.code).toBe("DATA_UNAVAILABLE");
     expect(err.message).toContain("symbols");
     expect(err.cause).toBe(cause);
+  });
+
+  it("carries a hint about network access", () => {
+    const err = new DataUnavailableError("symbols");
+    expect(err.hint).toContain("raw.githubusercontent.com");
   });
 });
