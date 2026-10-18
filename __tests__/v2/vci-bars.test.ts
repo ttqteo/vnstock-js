@@ -2,7 +2,7 @@ import { VciAdapter } from "../../src/adapters/vci";
 import { CHART_URL } from "../../src/shared/constants";
 import { RequestConfig, Transport } from "../../src/transport";
 
-// Restates every scenario of __tests__/vci-quote-history.test.ts for fetchBars and fetchQuotes,
+// Restates every scenario of the v1 vci-quote-history test for fetchBars and fetchQuotes,
 // with `time` and prices in dong, through an injected transport.
 
 function unix(date: string, zone: string = ""): number {
@@ -133,10 +133,10 @@ describe("VciAdapter.fetchQuotes()", () => {
 });
 
 describe("VciAdapter with a transport", () => {
-  it("sends v1 requests through the transport as well", async () => {
-    const { transport, calls } = fakeTransport(() => [{ listingInfo: { symbol: "VNM", refPrice: 58000 }, matchPrice: { matchPrice: 57500 }, bidAsk: {} }]);
-    const [item] = await new VciAdapter({ transport }).fetchPriceBoard(["VNM"]);
+  it("sends every request through the transport", async () => {
+    const { transport, calls } = fakeTransport(() => [{ symbol: "VCB", board: "HSX", organName: "Vietcombank" }]);
+    const rows = await new VciAdapter({ transport }).fetchSymbolsByGroup("VN30");
     expect(calls).toHaveLength(1);
-    expect(item.price).toBe(57.5);
+    expect(rows[0].symbol).toBe("VCB");
   });
 });

@@ -1,5 +1,4 @@
 import { Bar } from "../../types";
-import { StockDataAdapter } from "../../adapters/types";
 import { sma } from "../../indicators/sma";
 import { ema } from "../../indicators/ema";
 import { rsi } from "../../indicators/rsi";
@@ -9,8 +8,6 @@ import { atr } from "../../indicators/atr";
 import { superTrend } from "../../indicators/supertrend";
 import { ichimoku } from "../../indicators/ichimoku";
 import { detectPivots, PivotLevels } from "./pivot";
-import { validateDateFormat } from "../../shared/utils";
-import { historyToBars } from "../../shared/bridge";
 
 export interface TrendInfo {
   direction: "bullish" | "bearish" | "neutral";
@@ -308,41 +305,6 @@ export function computePerformance(data: Bar[]): PerformanceInfo {
     return ref > 0 ? (last - ref) / ref : null;
   }
   return { change1d: chg(1), change7d: chg(7), change30d: chg(30), change90d: chg(90) };
-}
-
-export async function buildAIContext(
-  adapter: StockDataAdapter,
-  symbol: string,
-  options: { lookback?: number; asOf?: string } = {}
-): Promise<AIContext> {
-  const lookback = options.lookback ?? 200;
-  // asOf anchors the window in the past so indicators are computed only from
-  // bars available on that date. Without it the anchor is today.
-  if (options.asOf) validateDateFormat([options.asOf]);
-  const anchor = options.asOf ? new Date(options.asOf) : new Date();
-  const start = new Date(anchor);
-  start.setDate(start.getDate() - Math.ceil(lookback * 1.5) - 30);
-  const startStr = start.toISOString().substring(0, 10);
-
-  const candles = await adapter.fetchQuoteHistory({
-    symbols: [symbol],
-    start: startStr,
-    end: options.asOf,
-    timeFrame: "1D",
-    countBack: lookback + 30,
-  });
-
-  const sliced = historyToBars(candles.slice(-lookback));
-
-  return {
-    symbol,
-    asOf: sliced.length > 0 ? sliced[sliced.length - 1].time : "",
-    trend: classifyTrend(sliced),
-    indicators: snapshotIndicators(sliced),
-    levels: detectPivots(sliced, { window: 5, topN: 3 }),
-    volume: classifyVolume(sliced),
-    performance: computePerformance(sliced),
-  };
 }
 
 /**

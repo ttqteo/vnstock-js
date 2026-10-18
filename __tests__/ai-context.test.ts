@@ -1,14 +1,7 @@
-import {
-  classifyTrend,
-  snapshotIndicators,
-  classifyVolume,
-  computePerformance,
-  buildAIContext,
-  formatAIPrompt,
-} from "../src/core/stock/ai-context";
+import { classifyTrend, snapshotIndicators, classifyVolume, computePerformance, formatAIPrompt } from "../src/core/stock/ai-context";
 import { detectPivots } from "../src/core/stock/pivot";
 import { Bar } from "../src/types";
-import { QuoteHistory } from "../src/models/normalized";
+import { buildContext } from "../src/client/context";
 
 function makeUptrend(n: number): Bar[] {
   const data: Bar[] = [];
@@ -44,8 +37,8 @@ function makeDowntrend(n: number): Bar[] {
   return data;
 }
 
-function asHistory(bars: Bar[]): QuoteHistory[] {
-  return bars.map((b) => ({ date: b.time, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume }));
+function fakeSource(bars: Bar[]): any {
+  return { fetchBars: async (p: any) => ({ [p.symbols[0]]: bars }) };
 }
 
 describe("classifyTrend", () => {
@@ -194,11 +187,22 @@ describe("detectPivots", () => {
       const base = 100;
       let high = base + 1;
       let low = base - 1;
-      if (i === 10) { high = 120; low = 119; }
-      if (i === 20) { high = 81; low = 80; }
+      if (i === 10) {
+        high = 120;
+        low = 119;
+      }
+      if (i === 20) {
+        high = 81;
+        low = 80;
+      }
       data.push({
         time: `2024-01-${String(i + 1).padStart(2, "0")}`,
-        open: base, high, low, close: base, volume: 0, value: null,
+        open: base,
+        high,
+        low,
+        close: base,
+        volume: 0,
+        value: null,
       });
     }
     const pivots = detectPivots(data, { window: 3, topN: 3 });
@@ -213,12 +217,9 @@ describe("detectPivots", () => {
   });
 });
 
-describe("buildAIContext (integration via mock adapter)", () => {
-  it("composes full context from mock adapter", async () => {
-    const mockAdapter: any = {
-      fetchQuoteHistory: jest.fn().mockResolvedValue(asHistory(makeUptrend(220))),
-    };
-    const ctx = await buildAIContext(mockAdapter, "VCB");
+describe("buildContext (integration via a fake source)", () => {
+  it("composes the full context from daily bars", async () => {
+    const ctx = await buildContext(fakeSource(makeUptrend(220)), "VCB");
     expect(ctx.symbol).toBe("VCB");
     expect(ctx.asOf).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(ctx.trend.direction).toBe("bullish");
@@ -229,10 +230,7 @@ describe("buildAIContext (integration via mock adapter)", () => {
 
 describe("formatAIPrompt", () => {
   it("vi output contains expected labels", async () => {
-    const mockAdapter: any = {
-      fetchQuoteHistory: jest.fn().mockResolvedValue(asHistory(makeUptrend(220))),
-    };
-    const ctx = await buildAIContext(mockAdapter, "VCB");
+    const ctx = await buildContext(fakeSource(makeUptrend(220)), "VCB");
     const text = formatAIPrompt(ctx, "vi");
     expect(text).toContain("Trend:");
     expect(text).toContain("RSI(14)");
@@ -246,10 +244,7 @@ describe("formatAIPrompt", () => {
   });
 
   it("en output contains English labels", async () => {
-    const mockAdapter: any = {
-      fetchQuoteHistory: jest.fn().mockResolvedValue(asHistory(makeUptrend(220))),
-    };
-    const ctx = await buildAIContext(mockAdapter, "VCB");
+    const ctx = await buildContext(fakeSource(makeUptrend(220)), "VCB");
     const text = formatAIPrompt(ctx, "en");
     expect(text).toContain("Trend:");
     expect(text).toContain("Bollinger %B:");

@@ -1,22 +1,18 @@
-import { fetchWithRetry } from "../pipeline/fetch";
 import { applyTransform } from "../pipeline/transform";
-import { transformQuoteHistory } from "../pipeline/transform/configs/quote";
-import { tickerChangeTransformConfig } from "../pipeline/transform/configs/trading";
 import { symbolTransformConfig } from "../pipeline/transform/configs/listing";
 import {
-  QuoteHistory, PriceBoardItem, TopStock, ListedSymbol,
+  ListedSymbol,
   IndustryInfo, IndustryClassification,
 } from "../models/normalized";
 import {
   BASE_URL, CHART_URL, ALL_SYMBOLS_URL, VCI_HANDSHAKE_URL,
   VCI_IQ_URL, VCI_COMPANY_URL, VCI_EVENTS_URL, VCI_NEWS_URL,
-  INTERVAL_MAP, PERIOD_MAP,
+  PERIOD_MAP,
 } from "../shared/constants";
 import {
-  StockDataAdapter, QuoteHistoryParams, FinancialParams, FinancialResult, BarsParams,
+  StockDataAdapter, FinancialParams, FinancialResult, BarsParams,
 } from "./types";
-import { Transport } from "../transport";
-import { FetchOptions, RequestConfig } from "../pipeline/types";
+import { Transport, RequestConfig, defaultTransport } from "../transport";
 import { Bar, Quote } from "../types";
 import { toBars, toQuote } from "./vci-transform";
 
@@ -93,13 +89,9 @@ function barsInRange(from: number, to: number, timeFrame: string): number {
   return Math.max(days, 1) * (BARS_PER_DAY[timeFrame] || 1);
 }
 
-function round3(n: number): number {
-  return Math.round(n * 1000) / 1000;
-}
-
 export interface VciAdapterOptions {
   cache?: boolean;
-  /** v2 transport; when given every request of the adapter goes through it instead of the axios pipeline. */
+  /** Transport for every request; defaults to the shared fetch transport. */
   transport?: Transport;
 }
 
@@ -117,16 +109,15 @@ export class VciAdapter implements StockDataAdapter {
 
   private cacheEnabled: boolean;
   private cache: Map<string, CacheEntry> = new Map();
-  private transport: Transport | undefined;
+  private transport: Transport;
 
   constructor(options: VciAdapterOptions = {}) {
     this.cacheEnabled = options.cache !== false;
-    this.transport = options.transport;
+    this.transport = options.transport || defaultTransport;
   }
 
-  private request<T = unknown>(config: RequestConfig, options?: FetchOptions): Promise<T> {
-    if (this.transport) return this.transport.request<T>(config);
-    return fetchWithRetry<T>(config, options);
+  private request<T = unknown>(config: RequestConfig): Promise<T> {
+    return this.transport.request<T>(config);
   }
 
   private cacheGet(key: string): any | undefined {
@@ -169,7 +160,7 @@ export class VciAdapter implements StockDataAdapter {
         await this.request({
           url: VCI_HANDSHAKE_URL,
           method: "GET",
-        }, { retries: 1 });
+        });
         handshakeDone = true;
       } catch {
         handshakeDone = true;
@@ -181,46 +172,11 @@ export class VciAdapter implements StockDataAdapter {
   }
 
 
-  async fetchQuoteHistory(params: QuoteHistoryParams): Promise<QuoteHistory[]> {
-    const { symbols, start, end, timeFrame } = params;
-
-    const mappedTimeFrame = INTERVAL_MAP[timeFrame as keyof typeof INTERVAL_MAP];
-    // Daily bars are stamped 00:00 UTC and `to` is inclusive, so read both
-    // bounds in UTC: local midnight east of UTC falls before the end bar.
-    const from = Date.parse(start + "T00:00:00Z") / 1000;
-    const now = new Date();
-    now.setDate(now.getDate() + 2);
-    const to = end
-      ? Date.parse(end + "T23:59:59Z") / 1000
-      : Math.floor(now.getTime() / 1000);
-
-    // VCI ignores `from` and returns `countBack` bars ending at `to`. A caller
-    // that sets countBack owns the window (CLI history reads bars before start
-    // on purpose); otherwise size it from the range and trim to start.
-    const ownWindow = params.countBack === undefined;
-    const countBack = ownWindow
-      ? barsInRange(from, to, mappedTimeFrame)
-      : params.countBack;
-
-    const rawData = await this.request<any[]>({
-      url: CHART_URL,
-      method: "POST",
-      data: { symbols, from, to, timeFrame: mappedTimeFrame, countBack },
-    });
-
-    const results: QuoteHistory[] = [];
-    for (const chartData of rawData) {
-      results.push(...transformQuoteHistory(chartData));
-    }
-    if (!ownWindow) return results;
-    return results.filter((row) => row.date >= start);
-  }
-
-
   /**
-   * v2 bars keyed by symbol, in dong (indices in points) with ICT `time`. Same window rules as
-   * fetchQuoteHistory: both bounds read in UTC, countBack sized from the range and the result
-   * trimmed to `from`, unless the caller passes countBack.
+   * Bars keyed by symbol, in dong (indices in points) with ICT `time`. VCI ignores `from` and
+   * returns `countBack` bars ending at `to`, and daily bars are stamped 00:00 UTC with `to`
+   * inclusive, so both bounds are read in UTC, countBack is sized from the range and the result
+   * is trimmed to `from`, unless the caller passes countBack and owns the window.
    */
   async fetchBars(params: BarsParams): Promise<Record<string, Bar[]>> {
     const { symbols, frame } = params;
@@ -253,69 +209,6 @@ export class VciAdapter implements StockDataAdapter {
     });
     return (rawData || []).map(toQuote);
   }
-
-  async fetchPriceBoard(symbols: string[]): Promise<PriceBoardItem[]> {
-    const rawData = await this.request<any[]>({
-      url: `${BASE_URL}/api/price/symbols/getList`,
-      method: "POST",
-      data: { symbols },
-    });
-
-    return rawData.map((raw: any) => {
-      const listing = raw.listingInfo || {};
-      const match = raw.matchPrice || {};
-      const bidAsk = raw.bidAsk || {};
-      const price = (match.matchPrice || 0) / 1000;
-      const referencePrice = (listing.refPrice || 0) / 1000;
-      // Before the first match price is 0, which would read as a -100% move.
-      const change = price > 0 && referencePrice > 0 ? price - referencePrice : 0;
-
-      return {
-        symbol: listing.symbol || "",
-        companyName: listing.organName || "",
-        companyNameEn: listing.enOrganName || "",
-        exchange: listing.board || "",
-        ceilingPrice: (listing.ceiling || 0) / 1000,
-        floorPrice: (listing.floor || 0) / 1000,
-        referencePrice,
-        price,
-        priceChange: round3(change),
-        changePercent: change !== 0 ? round3((change / referencePrice) * 100) : 0,
-        matchVolume: match.matchVol || 0,
-        totalVolume: match.accumulatedVolume || 0,
-        totalValue: match.accumulatedValue || 0,
-        averagePrice: (match.avgMatchPrice || 0) / 1000,
-        highestPrice: (match.highest || 0) / 1000,
-        lowestPrice: (match.lowest || 0) / 1000,
-        foreignBuyVolume: match.foreignBuyVolume || 0,
-        foreignSellVolume: match.foreignSellVolume || 0,
-        bidPrices: (bidAsk.bidPrices || []).map((b: any) => ({
-          price: (b.price || 0) / 1000,
-          volume: b.volume || 0,
-        })),
-        askPrices: (bidAsk.askPrices || []).map((a: any) => ({
-          price: (a.price || 0) / 1000,
-          volume: a.volume || 0,
-        })),
-      } as PriceBoardItem;
-    });
-  }
-
-  async fetchTopStocks(timeFrame: string, type: "gainers" | "losers"): Promise<TopStock[]> {
-    const mappedTimeFrame = INTERVAL_MAP[timeFrame as keyof typeof INTERVAL_MAP];
-    const topStockType = type === "gainers" ? 1 : 0;
-
-    const rawData = await this.request<any[]>({
-      url: `${BASE_URL}/api/price-alert-service/api/v1/non-authen/top-stock-change`,
-      method: "POST",
-      data: { topStockType, timeFrame: mappedTimeFrame, exchangeCode: null, stockCodes: null },
-    });
-
-    return rawData.map((raw: any) =>
-      applyTransform(raw, tickerChangeTransformConfig) as unknown as TopStock
-    );
-  }
-
 
   async fetchAllSymbols(): Promise<{ symbol: string; companyName: string }[]> {
     const rawData = await this.request<any>({

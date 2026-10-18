@@ -18,7 +18,6 @@ export type ErrorCode =
   | "INVALID_SYMBOL"
   | "INVALID_PARAMETER"
   | "PARSE_ERROR"
-  | "NOT_INITIALIZED"
   | "DATA_UNAVAILABLE";
 
 export class VnstockError extends Error {
@@ -105,16 +104,6 @@ export class InvalidParameterError extends VnstockError {
 export class ParseError extends VnstockError {
   constructor(message: string, cause?: Error) {
     super(message, "PARSE_ERROR", cause);
-  }
-}
-
-export class NotInitializedError extends VnstockError {
-  constructor(message?: string) {
-    super(
-      message ||
-        "vnstock-js not initialized. Call `await vnstock.init()` once at startup before using Directory or Calendar APIs.",
-      "NOT_INITIALIZED"
-    );
   }
 }
 

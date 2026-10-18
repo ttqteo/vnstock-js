@@ -1,5 +1,4 @@
 import { SymbolInfo } from "../../models/normalized";
-import { getSymbols } from "../../data";
 
 /** Finds a symbol case-insensitively in the given list. */
 export function getBySymbol(data: SymbolInfo[], symbol: string): SymbolInfo | null {
@@ -94,26 +93,4 @@ export function search(data: SymbolInfo[], query: string, options?: { limit?: nu
     results.push(scored[j].item);
   }
   return results;
-}
-
-export class Directory {
-  static all(): SymbolInfo[] {
-    return getSymbols();
-  }
-
-  static getBySymbol(symbol: string): SymbolInfo | null {
-    return getBySymbol(getSymbols(), symbol);
-  }
-
-  static getByExchange(exchange: string): SymbolInfo[] {
-    return getByExchange(getSymbols(), exchange);
-  }
-
-  static getByIndustry(query: string): SymbolInfo[] {
-    return getByIndustry(getSymbols(), query);
-  }
-
-  static search(query: string, options?: { limit?: number }): SymbolInfo[] {
-    return search(getSymbols(), query, options);
-  }
 }

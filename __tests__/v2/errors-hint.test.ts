@@ -1,4 +1,5 @@
-import { DataUnavailableError, InvalidParameterError, InvalidSymbolError, NotInitializedError, RateLimitError, VnstockError } from "../../src/errors";
+import { DataUnavailableError, InvalidParameterError, InvalidSymbolError, RateLimitError, VnstockError } from "../../src/errors";
+import * as allErrors from "../../src/errors";
 import { closest } from "../../src/shared/suggest";
 
 describe("hints", () => {
@@ -60,10 +61,8 @@ describe("hints", () => {
     expect(new InvalidSymbolError("X")).toBeInstanceOf(VnstockError);
   });
 
-  it("keeps NotInitializedError for the v1 init() path", () => {
-    const e = new NotInitializedError();
-    expect(e).toBeInstanceOf(VnstockError);
-    expect(e.code).toBe("NOT_INITIALIZED");
+  it("has no NotInitializedError now that init() is gone", () => {
+    expect(Object.keys(allErrors)).not.toContain("NotInitializedError");
   });
 
   it("gives DataUnavailableError a connectivity hint", () => {

@@ -23,17 +23,6 @@ export const VCI_COMPANY_URL = VCI_IQ_URL + "/v1/company";
 export const VCI_EVENTS_URL = VCI_IQ_URL + "/v1/events";
 export const VCI_NEWS_URL = VCI_IQ_URL + "/v1/news";
 
-export const INTERVAL_MAP = {
-  "1m": "ONE_MINUTE",
-  "5m": "ONE_MINUTE",
-  "15m": "ONE_MINUTE",
-  "30m": "ONE_MINUTE",
-  "1H": "ONE_HOUR",
-  "1D": "ONE_DAY",
-  "1W": "ONE_DAY",
-  "1M": "ONE_DAY",
-};
-
 export const GROUP_CODE = [
   "HOSE",
   "VN30",

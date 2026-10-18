@@ -3,7 +3,6 @@ import { BarsParams } from "../adapters/types";
 import { InvalidParameterError } from "../errors";
 import { ictToday, isIndexSymbol } from "../shared/time";
 import { computeBreadth, classifyRegime, liquiditySignal } from "../core/market/aggregate";
-import { PriceBoardItem, QuoteHistory } from "../models/normalized";
 import {
   Exchange,
   MarketBreadth,
@@ -87,15 +86,6 @@ function normalizeExchange(exchange: string | undefined): Exchange | "ALL" {
 
 function hasTraded(q: Quote): boolean {
   return q.price > 0 && q.ref > 0;
-}
-
-/** The scale-free v1 counters read price against reference only; feed them the matching fields. */
-function asBoardItem(q: Quote): PriceBoardItem {
-  return { symbol: q.symbol, price: q.price, referencePrice: q.ref, ceilingPrice: q.ceiling, floorPrice: q.floor } as PriceBoardItem;
-}
-
-function asHistory(bars: Bar[]): QuoteHistory[] {
-  return bars.map((b) => ({ date: b.time, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume }) as QuoteHistory);
 }
 
 /** Foreign flow of one quote: volume x average price (match price before any average), in dong. */
@@ -203,7 +193,7 @@ export function indexSnapshot(bars: Bar[], symbol: string): IndexSnapshot {
 
 /** Advancers, decliners, ceiling and floor counts; symbols that have not traded are left out. */
 export function breadthOf(quotes: Quote[], exchange: Exchange | "ALL", date: string): MarketBreadth {
-  return computeBreadth(quotes.map(asBoardItem), exchange, date);
+  return computeBreadth(quotes, exchange, date);
 }
 
 /**
@@ -322,7 +312,7 @@ export async function marketContext(source: MarketSource, options: ExchangeOptio
   const snapshot = indexSnapshot(bars, symbol);
   const liq = liquidityOf(bars, symbol);
   const avg20 = averageLiquidityOf(bars, 20);
-  const regime = classifyRegime(asHistory(bars));
+  const regime = classifyRegime(bars);
 
   let breadthOut: MarketBreadth | null = null;
   let foreignOut: MarketForeignFlow | null = null;

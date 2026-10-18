@@ -37,3 +37,51 @@ describe("pure directory functions", () => {
     expect(getByIndustry(DATA, "financial").map((s) => s.symbol)).toEqual(["FPTS", "SHS"]);
   });
 });
+
+// Restated from the v1 Directory tests on the shipped dataset.
+describe("directory functions on data/symbols.json", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const symbols: SymbolInfo[] = require("../../data/symbols.json");
+
+  it("has more than 1000 symbols with the full shape", () => {
+    expect(symbols.length).toBeGreaterThan(1000);
+    for (const key of ["symbol", "companyName", "companyNameEn", "exchange", "industry", "industryEn", "sector", "sectorEn", "icbCode", "vn30"]) {
+      expect(symbols[0]).toHaveProperty(key);
+    }
+  });
+
+  it("finds symbols case-insensitively and returns null for unknown ones", () => {
+    expect(getBySymbol(symbols, "VNM")?.symbol).toBe("VNM");
+    expect(getBySymbol(symbols, "vnm")?.symbol).toBe("VNM");
+    expect(getBySymbol(symbols, "ZZZZZ")).toBeNull();
+  });
+
+  it("filters HSX and reads HOSE as the same list", () => {
+    const hsx = getByExchange(symbols, "HSX");
+    expect(hsx.length).toBeGreaterThan(0);
+    expect(hsx.every((s) => s.exchange === "HSX")).toBe(true);
+    expect(getByExchange(symbols, "HOSE")).toHaveLength(hsx.length);
+  });
+
+  it("filters industries in Vietnamese and English", () => {
+    expect(getByIndustry(symbols, "Ngân hàng").length).toBeGreaterThan(0);
+    expect(getByIndustry(symbols, "Banks").length).toBeGreaterThan(0);
+  });
+
+  it("ranks exact symbols first, keeps prefixes near the top and puts VN30 first within a tier", () => {
+    expect(search(symbols, "VNM")[0].symbol).toBe("VNM");
+    expect(search(symbols, "SSI")[0].symbol).toBe("SSI");
+    const vn = search(symbols, "VN", { limit: 20 });
+    expect(vn.slice(0, 5).map((s) => s.symbol)).toContain("VNM");
+    const prefix = vn.filter((s) => s.symbol.toLowerCase().startsWith("vn"));
+    const firstVn30 = prefix.findIndex((s) => s.vn30);
+    const firstOther = prefix.findIndex((s) => !s.vn30);
+    if (firstVn30 >= 0 && firstOther >= 0) expect(firstVn30).toBeLessThan(firstOther);
+  });
+
+  it("limits to 10 by default, honours a custom limit and finds nothing for nonsense", () => {
+    expect(search(symbols, "a").length).toBeLessThanOrEqual(10);
+    expect(search(symbols, "a", { limit: 5 }).length).toBeLessThanOrEqual(5);
+    expect(search(symbols, "zzxxyy99")).toEqual([]);
+  });
+});

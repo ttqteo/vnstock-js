@@ -10,17 +10,3 @@ export interface TransformConfig {
   /** If true, keep fields not in fieldMap. Default: false (drop them) */
   keepExtra?: boolean;
 }
-
-export interface RequestConfig {
-  url: string;
-  method: "GET" | "POST";
-  data?: unknown;
-  params?: Record<string, string | number>;
-  headers?: Record<string, string>;
-}
-
-export interface FetchOptions {
-  retries?: number;
-  retryDelay?: number;
-  rateLimitWait?: number;
-}

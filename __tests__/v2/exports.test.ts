@@ -9,7 +9,6 @@ describe("package entry", () => {
         "InvalidParameterError",
         "InvalidSymbolError",
         "NetworkError",
-        "NotInitializedError",
         "ParseError",
         "RateLimitError",
         "VnstockError",

@@ -1,6 +1,3 @@
-import { TradingSession } from "../../models/normalized";
-import { getHolidays } from "../../data";
-
 /** Holiday dates (YYYY-MM-DD) keyed by year, as in data/holidays.json. */
 export type HolidayTable = Record<string, string[]>;
 
@@ -51,32 +48,4 @@ export function prevTradeDay(table: HolidayTable, dateStr: string): string {
 /** Holidays of one year. */
 export function holidays(table: HolidayTable, year: number): string[] {
   return table[String(year)] || [];
-}
-
-export class Calendar {
-  isTradeDay(dateStr: string): boolean {
-    return isTradeDay(getHolidays(), dateStr);
-  }
-
-  nextTradeDay(dateStr: string): string {
-    return nextTradeDay(getHolidays(), dateStr);
-  }
-
-  prevTradeDay(dateStr: string): string {
-    return prevTradeDay(getHolidays(), dateStr);
-  }
-
-  holidays(year: number): string[] {
-    return holidays(getHolidays(), year);
-  }
-
-  session(): TradingSession {
-    return {
-      exchange: "HOSE",
-      morning: { open: "09:00", close: "11:30" },
-      afternoon: { open: "13:00", close: "14:45" },
-      ato: "09:00",
-      atc: "14:30",
-    };
-  }
 }
