@@ -1,25 +1,31 @@
+import { nodeBuiltin } from "../shared/node-builtin";
+
 export interface WatchlistStorage {
   read(): Promise<string | null>;
   write(json: string): Promise<void>;
 }
 
+/**
+ * No filesystem work at construction on purpose. `index.ts` instantiates
+ * Watchlist at import time, so touching the disk (or even loading `fs`, which
+ * the ESM build cannot `require`) would crash every import, including
+ * serverless ones with no writable home directory, for callers that never use
+ * the watchlist.
+ */
 class NodeFileStorage implements WatchlistStorage {
-  private fs: any;
-  private path: any;
-  private os: any;
   private dir: string | null = null;
   private filePath: string | null = null;
 
-  /**
-   * No filesystem work here on purpose. `index.ts` instantiates Watchlist at
-   * import time, so touching the disk in this constructor crashes every
-   * serverless import (Lambda/Vercel have no writable home directory) even
-   * for callers that never use the watchlist.
-   */
-  constructor() {
-    this.fs = require("fs");
-    this.path = require("path");
-    this.os = require("os");
+  private get fs(): any {
+    return nodeBuiltin("fs");
+  }
+
+  private get path(): any {
+    return nodeBuiltin("path");
+  }
+
+  private get os(): any {
+    return nodeBuiltin("os");
   }
 
   private resolve(): string {

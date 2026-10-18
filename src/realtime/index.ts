@@ -11,7 +11,14 @@ function createWebSocket(url: string): any {
   if (typeof window !== "undefined" && window.WebSocket) {
     return new window.WebSocket(url);
   }
-  var WS = require("ws");
+  var WS: any;
+  try {
+    WS = require("ws");
+  } catch (e) {
+    // The ESM build has no require; Node >= 22 ships a global WebSocket.
+    WS = typeof globalThis !== "undefined" ? (globalThis as any).WebSocket : undefined;
+    if (!WS) throw e;
+  }
   return new WS(url);
 }
 
