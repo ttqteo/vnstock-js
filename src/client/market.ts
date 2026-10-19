@@ -4,6 +4,7 @@ import { InvalidParameterError } from "../errors";
 import { ictToday, isIndexSymbol } from "../shared/time";
 import { computeBreadth, classifyRegime, liquiditySignal } from "../core/market/aggregate";
 import { Exchange, MarketBreadth, MarketRegime, IndexSnapshot } from "../models/market";
+import type { ForeignDay } from "../data/foreign";
 
 export type { Exchange, MarketBreadth, MarketRegime, IndexSnapshot } from "../models/market";
 
@@ -34,6 +35,19 @@ export interface MarketForeignFlow {
   netValue: number;
   topNetBuy: ForeignFlow[];
   topNetSell: ForeignFlow[];
+  unit: VndUnit;
+}
+
+/** One recorded session of board-wide foreign flow, in dong. */
+export interface MarketForeignDay {
+  exchange: Exchange | "ALL";
+  date: string;
+  buyVolume: number;
+  sellVolume: number;
+  netVolume: number;
+  buyValue: number;
+  sellValue: number;
+  netValue: number;
   unit: VndUnit;
 }
 
@@ -101,7 +115,7 @@ function shiftDays(date: string, days: number): string {
   return d.toISOString().substring(0, 10);
 }
 
-function normalizeExchange(exchange: string | undefined): Exchange | "ALL" {
+export function normalizeExchange(exchange: string | undefined): Exchange | "ALL" {
   const e = (exchange || "HOSE").toUpperCase();
   const v = e === "HSX" ? "HOSE" : e;
   if (v === "ALL" || EXCHANGES.includes(v as Exchange)) return v as Exchange | "ALL";
@@ -166,6 +180,54 @@ export function marketFlow(quotes: Quote[], exchange: Exchange | "ALL", date: st
       .reverse(),
     unit: "VND",
   };
+}
+
+/** Foreign flow of one symbol per recorded session, zeros on sessions it had no foreign trade. */
+export function symbolSeries(days: ForeignDay[], symbol: string): ForeignFlow[] {
+  const sym = symbol.toUpperCase();
+  return days.map((d) => {
+    const r = d.rows.find((x) => x[0] === sym);
+    const [buyVolume, sellVolume, buyValue, sellValue] = r ? [r[2], r[3], r[4], r[5]] : [0, 0, 0, 0];
+    return {
+      symbol: sym,
+      date: d.date,
+      buyVolume,
+      sellVolume,
+      netVolume: buyVolume - sellVolume,
+      buyValue,
+      sellValue,
+      netValue: buyValue - sellValue,
+      unit: "VND",
+    };
+  });
+}
+
+/** Board-wide foreign flow per recorded session, summed from the symbol rows of an exchange or all three. */
+export function marketSeries(days: ForeignDay[], exchange: Exchange | "ALL"): MarketForeignDay[] {
+  return days.map((d) => {
+    let buyVolume = 0;
+    let sellVolume = 0;
+    let buyValue = 0;
+    let sellValue = 0;
+    for (const r of d.rows) {
+      if (exchange !== "ALL" && r[1] !== exchange) continue;
+      buyVolume += r[2];
+      sellVolume += r[3];
+      buyValue += r[4];
+      sellValue += r[5];
+    }
+    return {
+      exchange,
+      date: d.date,
+      buyVolume,
+      sellVolume,
+      netVolume: buyVolume - sellVolume,
+      buyValue,
+      sellValue,
+      netValue: buyValue - sellValue,
+      unit: "VND",
+    };
+  });
 }
 
 /** Session turnover of an index in dong, against the previous session. */
