@@ -2,11 +2,11 @@
 
 ## Chưa phát hành (2.0.0)
 
-Bản 2.0.0 làm lại API từ đầu. Mục này ghi phần đã xong của mốc M1 (nền tảng, chỉ báo, client mới, gỡ v1). Hướng dẫn nâng cấp chi tiết sẽ nằm trong MIGRATION.md.
+Bản 2.0.0 làm lại API từ đầu. Mục này ghi phần đã xong của mốc M1 (nền tảng, chỉ báo, client mới, gỡ v1) và M2 (danh mục, lịch sử khối ngoại, theo dõi giá). Hướng dẫn nâng cấp chi tiết sẽ nằm trong MIGRATION.md.
 
 ### Thay đổi không tương thích
 
-- **API mới**: `import { vn, createClient } from 'vnstock-js'`. `vn.stock('FPT')` trả về một handle với `price()`, `history()`, `company()`, `financials()`, `foreign()`, `context()`, `prompt()`, `patterns()`. `vn.index('VNINDEX')` có `price()`, `history()`, `context()`, `health()`. Cấp client có `prices`, `market`, `screen`, `search`, `symbols`, `calendar`, `gold`, `fx`, `news`, `topMovers`.
+- **API mới**: `import { vn, createClient } from 'vnstock-js'`. `vn.stock('FPT')` trả về một handle với `price()`, `history()`, `company()`, `financials()`, `foreign()`, `context()`, `prompt()`, `patterns()`, `watch()`. `vn.index('VNINDEX')` có `price()`, `history()`, `context()`, `health()`. Cấp client có `prices`, `watch`, `market`, `portfolio`, `screen`, `search`, `symbols`, `calendar`, `gold`, `fx`, `news`, `topMovers`.
 - **Gỡ API v1**: default export, class `Vnstock`, `stock`, `commodity`, `market`, `news`, các hàm easy mode (`quickQuote`, `recentHistory`, `compareSymbols`, `topMovers`), `watchlist`, `realtime` và chỉ báo ở entry gốc không còn nữa.
 - **Không còn `init()`**: danh mục mã, lịch nghỉ và tỷ số quý được tải ở lần dùng đầu, qua một `Storage` (mặc định trong bộ nhớ, `fileStorage()` ở `vnstock-js/node`). `NotInitializedError` bị gỡ.
 - **Tiền tính bằng đồng**: giá cổ phiếu, giá trị giao dịch, vốn hóa, dòng tiền khối ngoại và thanh khoản thị trường trước là nghìn đồng hoặc tỷ đồng, nay là đồng. Chỉ số vẫn là điểm. Realtime cũng trả giá bằng đồng.
@@ -19,6 +19,9 @@ Bản 2.0.0 làm lại API từ đầu. Mục này ghi phần đã xong của m�
 
 ### Mới
 
+- **Danh mục**: `vn.portfolio({ positions, cash })` định giá theo giá hiện tại, có từng vị thế, nhóm theo môi giới, theo ngành và tổng, tính bằng đồng. `vn.portfolio.save()` và `load()` lưu qua `Storage` (với `fileStorage()` là `~/.vnstock-js/portfolio.json`).
+- **Lịch sử khối ngoại**: `vn.stock('FPT').foreign('3mo')` và `vn.market.foreign({ range: '1mo' })` đọc dữ liệu repo tự ghi mỗi ngày trong `data/foreign`, gộp theo tháng. Chỉ có từ ngày bắt đầu ghi.
+- **Theo dõi giá trực tiếp**: `vn.stock('FPT').watch(cb)` và `vn.watch([...], cb)` dùng chung một kết nối WebSocket và trả hàm dừng. `mode: 'poll'` hỏi bảng giá định kỳ cho serverless và trình duyệt.
 - **Proxy cho trình duyệt** ở `vnstock-js/proxy`: `nextHandler()`, `workerHandler()`, `expressHandler()`. Chỉ chuyển tiếp tới hai host VietCap theo danh sách đường dẫn cố định, chặn đường dẫn lạ (kể cả `%2e%2e`) và trả 502 khi nguồn không phản hồi.
 - **Gộp nến phía client** cho 5m, 15m, 30m, 1w, 1mo.
 - **Chỉ báo mới**: vùng hỗ trợ/kháng cự (`supportResistance`), vùng quá mua/quá bán theo RSI và Bollinger (`extremeZones`), bảy mẫu nến đảo chiều (`candlePatterns`), tín hiệu Turtle chỉ mua (`turtleSignals`), sức khỏe thị trường theo phương pháp của William O'Neil (`marketHealth`), z-score khối lượng, breakout có xác nhận khối lượng, điểm xoay (`swingPivots`) và `patternReport` gộp tất cả.

@@ -7,4 +7,7 @@ export type { Client, ClientOptions } from "./client";
 export { memoryStorage } from "./storage";
 export type { Storage } from "./storage";
 export type { Bar, Quote, BookLevel, Interval, Range, Exchange } from "./types";
+export type { Position, PortfolioInput, PortfolioSummary, ValuedPosition, PortfolioTotals } from "./compute/portfolio";
+export type { Tick, WatchOptions } from "./client/watch";
+export type { ForeignFlow, MarketForeignFlow, MarketForeignDay } from "./client/market";
 export * from "./errors";

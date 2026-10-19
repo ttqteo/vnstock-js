@@ -79,6 +79,20 @@ console.log(overview.liquidity.value, past.regime, breadth.advancing, flows.topN
 
 `health()` chấm sức khỏe thị trường theo phương pháp của William O'Neil: đếm ngày phân phối trong 25 phiên và tìm ngày bùng nổ xác nhận sau một đáy.
 
+### Lịch sử khối ngoại
+
+VCI chỉ cho xem khối ngoại của phiên hiện tại, nên repo tự ghi mỗi ngày sau 15:30 vào `data/foreign`. Truyền khoảng thời gian để lấy lịch sử: mỗi phiên đã ghi một dòng, cũ trước mới sau, tính bằng đồng. Dữ liệu chỉ có từ ngày bắt đầu ghi (năm 2026); phiên trước đó không có trong kết quả.
+
+```ts
+import { vn } from 'vnstock-js'
+
+const fpt = await vn.stock('FPT').foreign('3mo')
+const hose = await vn.market.foreign({ range: '1mo' })
+const all = await vn.market.foreign({ range: { from: '2026-10-01' }, exchange: 'ALL' })
+
+console.log(fpt.reduce((sum, d) => sum + d.netValue, 0), hose.at(-1)?.netValue, all.length)
+```
+
 ## Sàng lọc
 
 ```ts
@@ -94,6 +108,51 @@ console.log(cheapAndProfitable.map((r) => [r.symbol, r.pe, r.roe, r.marketCap]))
 ```
 
 Cần chỉ định `group` hoặc `exchange`. Điều kiện trên bảng giá và các tỷ số quý (ROE, ROA, biên lợi nhuận...) chạy trước, không tốn request. PE, PB và vốn hóa phải lấy theo từng mã nên chỉ được hỏi cho những mã còn lại sau bước đó.
+
+## Danh mục đầu tư
+
+`cost` là giá vốn mỗi cổ phiếu, tính bằng đồng (`120000`, không phải `120`). Kết quả có từng vị thế, nhóm theo môi giới, theo ngành và tổng. `pnlPct` là phần trăm, `weight` là tỷ trọng trên NAV (phân số). Vị thế không ghi `broker` được gom vào `default`.
+
+```ts
+import { vn } from 'vnstock-js'
+
+const summary = await vn.portfolio({
+  positions: [
+    { symbol: 'FPT', quantity: 100, cost: 120000, broker: 'DNSE' },
+    { symbol: 'VCB', quantity: 200, cost: 58000, broker: 'TCBS' },
+  ],
+  cash: { DNSE: 5000000, TCBS: 2000000 },
+})
+console.log(summary.totals.nav, summary.totals.pnlPct, summary.byBroker.DNSE.nav, summary.byIndustry)
+
+await vn.portfolio.save({ positions: [{ symbol: 'FPT', quantity: 100, cost: 120000 }] })
+const saved = await vn.portfolio.load()
+console.log(saved.positions.length)
+```
+
+`save()` và `load()` dùng `storage` của client. Với `fileStorage()` của `vnstock-js/node`, danh mục nằm ở `~/.vnstock-js/portfolio.json`; trên trình duyệt có thể tự viết `Storage` trên IndexedDB.
+
+## Theo dõi giá trực tiếp
+
+`watch()` gọi callback mỗi khi có khớp lệnh mới, giá tính bằng đồng, `changePct` là phần trăm. Mọi watcher của một client dùng chung một kết nối WebSocket. Hàm trả về dùng để dừng theo dõi. Mã sai được báo qua `onError`.
+
+```ts
+import { vn } from 'vnstock-js'
+
+const stop = vn.watch(['FPT', 'VCB'], (t) => console.log(t.symbol, t.price, t.changePct))
+const stopHpg = vn.stock('HPG').watch((t) => console.log(t.price), {
+  mode: 'poll',
+  interval: 5000,
+  onError: (e) => console.error(e.message),
+})
+
+setTimeout(() => {
+  stop()
+  stopHpg()
+}, 60000)
+```
+
+`mode: 'poll'` hỏi bảng giá mỗi `interval` ms (mặc định 5 giây). Dùng chế độ này trên serverless và trên trình duyệt đi qua proxy, nơi không giữ được WebSocket lâu. Node 18 đến 21 cần cài thêm `ws` để dùng chế độ stream.
 
 ## Danh mục mã, lịch giao dịch, vàng, tỷ giá, tin tức
 

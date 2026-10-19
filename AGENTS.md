@@ -74,8 +74,52 @@ for (const r of rows) console.log(r.symbol, r.pe, r.roe, r.marketCap)
 
 ### Portfolio
 
-Available from 2.0.0 (`vn.portfolio({ positions, cash })`). Until then, value positions with
-`vn.prices(symbols)` and multiply quantity by `price` (dong).
+`cost` is the average price per share in dong (`120000`, not `120`). `pnlPct` is percent,
+`weight` a fraction of NAV. Positions without `broker` and cash given as one number go under `"default"`.
+
+```ts
+import { vn } from 'vnstock-js'
+
+const p = await vn.portfolio({
+  positions: [
+    { symbol: 'FPT', quantity: 100, cost: 120000, broker: 'DNSE' },
+    { symbol: 'HPG', quantity: 500, cost: 28000 },
+  ],
+  cash: 5000000,
+})
+for (const pos of p.positions) console.log(pos.symbol, pos.value, pos.pnlPct, pos.weight)
+console.log(p.totals.nav, p.byIndustry)
+
+await vn.portfolio.save({ positions: p.positions.map(({ symbol, quantity, cost }) => ({ symbol, quantity, cost })) })
+```
+
+### Foreign flow history
+
+`foreign()` without arguments is the current session. With a range it returns one row per recorded
+session, oldest first, in dong. Recording began in 2026; earlier sessions are absent, not zero.
+
+```ts
+import { vn } from 'vnstock-js'
+
+const days = await vn.stock('FPT').foreign('3mo')
+const net = days.reduce((sum, d) => sum + d.netValue, 0)
+const market = await vn.market.foreign({ range: '1mo', exchange: 'ALL' })
+console.log(net, market.map((d) => [d.date, d.netValue]))
+```
+
+### Live prices
+
+`watch()` returns a stop function; call it, or the process keeps running. Use `mode: 'poll'` on
+serverless hosts and in browsers.
+
+```ts
+import { vn } from 'vnstock-js'
+
+const stop = vn.watch(['FPT', 'VCB'], (t) => console.log(t.symbol, t.price, t.changePct), {
+  onError: (e) => console.error(e.message),
+})
+setTimeout(stop, 30000)
+```
 
 ### Backtest
 
