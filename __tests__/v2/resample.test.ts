@@ -51,6 +51,16 @@ describe("resample", () => {
     expect(resample(mins, "30m").map((x) => x.time)).toEqual(["2026-10-14T09:00:00+07:00", "2026-10-14T09:30:00+07:00"]);
   });
 
+  it("keeps the session-cumulative value of the last minute in a minute bucket", () => {
+    const mins = [
+      b("2026-10-14T09:15:00+07:00", 1, 1, 1, 1, 1, 10e9),
+      b("2026-10-14T09:16:00+07:00", 1, 1, 1, 1, 1, 15e9),
+      b("2026-10-14T09:30:00+07:00", 1, 1, 1, 1, 1, 21e9),
+      b("2026-10-14T09:31:00+07:00", 1, 1, 1, 1, 1, null),
+    ];
+    expect(resample(mins, "15m").map((x) => x.value)).toEqual([15e9, 21e9]);
+  });
+
   it("keeps value null when any bar in the bucket lacks it", () => {
     expect(resample([b("2026-10-05", 1, 1, 1, 1, 1, null), b("2026-10-06", 1, 1, 1, 1, 1)], "1w")[0].value).toBeNull();
   });

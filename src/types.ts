@@ -10,7 +10,10 @@ export interface Bar {
   low: number;
   close: number;
   volume: number;
-  /** Turnover in dong, null when the source has none. */
+  /**
+   * Turnover in dong, null when the source has none. Daily and longer bars hold their own turnover;
+   * intraday bars hold the session total up to the bar, as VCI sends it.
+   */
   value: number | null;
 }
 

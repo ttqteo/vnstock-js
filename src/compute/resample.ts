@@ -20,6 +20,7 @@ function minuteBucketKey(time: string, size: number): string {
  * Aggregate bars into a coarser interval. Daily and longer buckets are stamped
  * with their first session; minute buckets with their wall-clock slot start
  * (HOSE opens at 09:15, so the 30m slot 09:00 holds 09:15 to 09:29).
+ * Minute bars carry session-cumulative turnover, so a minute bucket keeps the last value instead of a sum.
  * Intervals the source serves natively come back as the same array.
  * @example
  * resample(dailyBars, "1w")
@@ -27,12 +28,14 @@ function minuteBucketKey(time: string, size: number): string {
 export function resample(bars: Bar[], interval: Interval): Bar[] {
   let keyOf: (b: Bar) => string;
   let stampWithKey = false;
+  let cumulative = false;
   if (interval === "1w") keyOf = (b) => isoWeekKey(b.time);
   else if (interval === "1mo") keyOf = (b) => b.time.substring(0, 7);
   else if (interval === "5m" || interval === "15m" || interval === "30m") {
     const size = parseInt(interval, 10);
     keyOf = (b) => minuteBucketKey(b.time, size);
     stampWithKey = true;
+    cumulative = true;
   } else return bars;
 
   const out: Bar[] = [];
@@ -45,7 +48,8 @@ export function resample(bars: Bar[], interval: Interval): Bar[] {
       cur.low = Math.min(cur.low, b.low);
       cur.close = b.close;
       cur.volume += b.volume;
-      cur.value = cur.value === null || b.value === null ? null : cur.value + b.value;
+      if (cumulative) cur.value = b.value ?? cur.value;
+      else cur.value = cur.value === null || b.value === null ? null : cur.value + b.value;
       continue;
     }
     if (cur) out.push(cur);
