@@ -9,6 +9,7 @@ import { buildContext, contextPrompt, AIContext } from "./context";
 import { symbolForeignFlow, symbolSeries, ForeignFlow } from "./market";
 import { daysFor } from "../data/foreign";
 import { watchWhenReady, TickListener, WatchOptions } from "./watch";
+import { startAlert, AlertOptions, AlertListener } from "./alert";
 import { patternReport, PatternReport } from "../indicators/report";
 import { marketHealth, MarketHealth, MarketHealthOptions } from "../indicators/oneil";
 import type { ClientContext } from "./index";
@@ -237,6 +238,20 @@ export class StockHandle extends BaseHandle {
    */
   watch(cb: TickListener, options: WatchOptions = {}): () => void {
     return watchWhenReady(this.ctx.watch, this.ensureKnown(), [this.symbol], cb, options);
+  }
+
+  /**
+   * Calls back when a rule holds on live ticks and returns a function that stops it. 'breakout'
+   * fires once per session when the price trades above the highest high of the previous `lookback`
+   * sessions (default 20); a function fires each time it turns from false to true. Nothing is
+   * stored: the alert lives as long as the process. Money in dong.
+   * @example
+   * const stop = vn.stock('FPT').alert({ when: 'breakout' }, (e) => console.log(e.price, e.level))
+   * vn.stock('FPT').alert({ when: (t) => t.price >= 130000, mode: 'poll' }, (e) => console.log(e.time))
+   * stop()
+   */
+  alert(options: AlertOptions, cb: AlertListener): () => void {
+    return startAlert({ symbol: this.symbol, hub: this.ctx.watch, ready: this.ensureKnown(), dailyBars: () => this.history("1y"), now: this.ctx.now, options, cb });
   }
 }
 

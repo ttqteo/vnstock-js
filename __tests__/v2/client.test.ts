@@ -403,4 +403,28 @@ describe("watch", () => {
     stop();
     expect(ticks).toEqual([127000]);
   });
+
+  it("alert fires on a breakout over the shared stream after the symbol check", async () => {
+    const rt = fakeRealtime();
+    const vn = client(fakeSource(), undefined, { _realtime: () => rt });
+    const events: any[] = [];
+    const stop = vn.stock("FPT").alert({ when: "breakout", lookback: 2 }, (e) => events.push(e));
+    await flush();
+    await flush();
+    rt.emit("quote", realtimeQuote("FPT", 126500));
+    expect(events).toMatchObject([{ symbol: "FPT", rule: "breakout", price: 126500, level: 126000 }]);
+    stop();
+    expect(rt.calls[rt.calls.length - 1]).toEqual(["disconnect"]);
+  });
+
+  it("alert reports an unknown symbol to onError and never connects", async () => {
+    const rt = fakeRealtime();
+    const errs: any[] = [];
+    client(fakeSource(), undefined, { _realtime: () => rt })
+      .stock("FTP")
+      .alert({ when: "breakout", onError: (e) => errs.push(e) }, () => undefined);
+    await flush();
+    expect(errs[0]).toMatchObject({ code: "INVALID_SYMBOL" });
+    expect(rt.calls).toEqual([]);
+  });
 });
