@@ -67,7 +67,8 @@
     "check-docs": "ts-node scripts/check-docs.ts",
     "update-symbols": "ts-node scripts/update-symbols.ts",
     "update-ratios": "ts-node scripts/update-ratios.ts",
-    "record-foreign": "ts-node scripts/record-foreign.ts"
+    "record-foreign": "ts-node scripts/record-foreign.ts",
+    "rollup-foreign": "ts-node scripts/rollup-foreign.ts"
   },
   "keywords": [
     "vnstock",
