@@ -229,6 +229,15 @@ describe("client", () => {
     expect((await vn.market.foreign({ range: "1mo" }))[1]).toMatchObject({ exchange: "HOSE", netValue: 0 });
   });
 
+  it("market.intraday reads minute bars of VNINDEX and the board", async () => {
+    const src = fakeSource((s, p) => (p.frame === "ONE_MINUTE" ? [{ ...day("2026-10-14T09:15:00+07:00", 1700), value: 5e12 }] : [day("2026-10-14", 1700)]));
+    const d = await client(src).market.intraday();
+    expect(src.calls[0]).toMatchObject({ symbols: ["VNINDEX"], frame: "ONE_MINUTE" });
+    expect(d.points).toHaveLength(1);
+    expect(d.liquidity.value).toBe(5e12);
+    expect(d.breadth.exchange).toBe("HOSE");
+  });
+
   it("screen runs where filters with per-symbol statistics", async () => {
     const rows = await client().screen({ group: "VN30", where: { pe: { lt: 15 } }, sort: "-marketCap" });
     expect(rows.map((r) => r.symbol)).toEqual(["FPT", "VCB"]);

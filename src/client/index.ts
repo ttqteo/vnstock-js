@@ -18,6 +18,7 @@ import {
   breadth,
   liquidity,
   foreignFlow,
+  intraday,
   marketSeries,
   normalizeExchange,
   ExchangeOption,
@@ -158,6 +159,14 @@ export function createClient(options: ClientOptions = {}) {
      * await vn.market.liquidity({ index: 'VN30' })
      */
     liquidity: (opts: { index?: string; asOf?: string } = {}) => liquidity(source, { ...opts, now: ctx.now() }),
+    /**
+     * Session turnover by minute against the previous session at the same clock time, with board
+     * breadth now. Money in dong, the index in points. For dashboards during the session.
+     * @example
+     * const d = await vn.market.intraday({ index: 'VNINDEX' })
+     * d.liquidity.changePercent
+     */
+    intraday: (opts: ExchangeOption & { index?: string } = {}) => intraday(source, { ...opts, now: ctx.now() }),
     foreign: marketForeign,
     /**
      * Market regime, liquidity against its norm, breadth and foreign flow, for an LLM. With asOf,
