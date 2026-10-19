@@ -12,6 +12,8 @@ import { checkPortfolio, valuePortfolio, PortfolioInput, PortfolioSummary } from
 import { search as searchSymbols, getByExchange, getByIndustry } from "../core/listing/directory";
 import { isTradeDay, nextTradeDay, prevTradeDay, holidays } from "../core/market/calendar";
 import { StockHandle, IndexHandle } from "./stock";
+import { checkBacktest, runBacktest, summarize, BacktestOptions, BacktestResult, Signal } from "../compute/backtest";
+import { resolveSignal, PresetName } from "../compute/signals";
 import {
   overview,
   marketContext,
@@ -269,6 +271,25 @@ export function createClient(options: ClientOptions = {}) {
     watch(symbols: string[], cb: TickListener, options: WatchOptions = {}): () => void {
       const list = Array.isArray(symbols) ? symbols.map((s) => s.toUpperCase()) : symbols;
       return watchWhenReady(ctx.watch, checkSymbols(list), list, cb, options);
+    },
+
+    /**
+     * backtest() over several stocks: the trades of every symbol, oldest signal first, with stats
+     * over all of them and per tag. tp, sl and ret are percent.
+     * @example
+     * const r = await vn.backtest(['FPT', 'VCB', 'HPG'], 'oversold_bounce', { tp: 5, sl: 3, hold: 10, range: '2y' })
+     * r.stats.all.avgRet
+     */
+    async backtest(symbols: string[], signal: Signal | PresetName, options: BacktestOptions & { range?: Range | { from: string; to?: string } }): Promise<BacktestResult> {
+      const fn = resolveSignal(signal);
+      checkBacktest(options);
+      if (!Array.isArray(symbols) || symbols.length === 0) throw new InvalidParameterError("symbols", symbols, undefined, "Pass at least one symbol, e.g. ['FPT'].");
+      const list = Array.from(new Set(symbols.map((s) => s.toUpperCase())));
+      await checkSymbols(list);
+      const series = await Promise.all(list.map((s) => new StockHandle(ctx, s).history(options.range ?? "2y")));
+      const trades = series.flatMap((bars, k) => runBacktest(list[k], bars, fn, options));
+      trades.sort((a, b) => (a.signalTime === b.signalTime ? (a.symbol < b.symbol ? -1 : 1) : a.signalTime < b.signalTime ? -1 : 1));
+      return { trades, stats: summarize(trades) };
     },
 
     market: marketApi,

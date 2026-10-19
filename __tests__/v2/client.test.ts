@@ -428,3 +428,34 @@ describe("watch", () => {
     expect(rt.calls).toEqual([]);
   });
 });
+
+describe("backtest and similar", () => {
+  const tenth = (bars: Bar[]) => bars.length === 10;
+
+  it("stock backtest runs a signal or a preset on two years of daily bars", async () => {
+    const src = fakeSource(() => trend(200, 100000));
+    const r = await client(src).stock("FPT").backtest(tenth, { tp: 0.5, sl: 3, hold: 10 });
+    expect(r.trades).toMatchObject([{ symbol: "FPT", outcome: "tp", signalTime: "2026-01-10" }]);
+    expect(r.stats.all).toMatchObject({ trades: 1, wins: 1, winRate: 1 });
+    expect(src.calls[0]).toMatchObject({ frame: "ONE_DAY" });
+    expect((await client(src).stock("FPT").backtest("ema_cross", { tp: 5, sl: 3, hold: 10 })).trades).toEqual([]);
+    await expect(client(src).stock("FPT").backtest("macd" as any, { tp: 5, sl: 3, hold: 10 })).rejects.toMatchObject({ code: "INVALID_PARAMETER" });
+  });
+
+  it("vn.backtest pools the trades of several symbols", async () => {
+    const vn = client(fakeSource(() => trend(200, 100000)));
+    const r = await vn.backtest(["fpt", "VCB"], tenth, { tp: 0.5, sl: 3, hold: 10 });
+    expect(r.trades.map((t) => t.symbol)).toEqual(["FPT", "VCB"]);
+    expect(r.stats.all.trades).toBe(2);
+    await expect(vn.backtest(["FPT", "FTP"], tenth, { tp: 5, sl: 3, hold: 10 })).rejects.toMatchObject({ code: "INVALID_SYMBOL" });
+    await expect(vn.backtest(["FPT"], tenth, { tp: 0, sl: 3, hold: 10 })).rejects.toMatchObject({ code: "INVALID_PARAMETER" });
+  });
+
+  it("similar compares the last session with five years of history", async () => {
+    const s = await client(fakeSource(() => trend(300, 100000)))
+      .stock("FPT")
+      .similar({ top: 3 });
+    expect(s.matches).toHaveLength(3);
+    expect(s.symbol).toBe("FPT");
+  });
+});

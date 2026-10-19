@@ -10,6 +10,9 @@ import { symbolForeignFlow, symbolSeries, ForeignFlow } from "./market";
 import { daysFor } from "../data/foreign";
 import { watchWhenReady, TickListener, WatchOptions } from "./watch";
 import { startAlert, AlertOptions, AlertListener } from "./alert";
+import { checkBacktest, runBacktest, summarize, BacktestOptions, BacktestResult, Signal } from "../compute/backtest";
+import { resolveSignal, PresetName } from "../compute/signals";
+import { findSimilar, SimilarOptions, SimilarResult } from "../compute/analog";
 import { patternReport, PatternReport } from "../indicators/report";
 import { marketHealth, MarketHealth, MarketHealthOptions } from "../indicators/oneil";
 import type { ClientContext } from "./index";
@@ -252,6 +255,37 @@ export class StockHandle extends BaseHandle {
    */
   alert(options: AlertOptions, cb: AlertListener): () => void {
     return startAlert({ symbol: this.symbol, hub: this.ctx.watch, ready: this.ensureKnown(), dailyBars: () => this.history("1y"), now: this.ctx.now, options, cb });
+  }
+
+  /**
+   * Event study of a signal on daily bars (default range 2y): each signal enters at the next open
+   * and exits at the take-profit, the stop-loss (assumed first when one session touches both) or the
+   * close after `hold` sessions. tp, sl and ret are percent; one open trade at a time unless
+   * `overlap`. Pass a function of the bars so far, or a preset: 'breakout', 'oversold_bounce', 'ema_cross'.
+   * No fees, slippage or price limits.
+   * @example
+   * const r = await vn.stock('FPT').backtest('breakout', { tp: 7, sl: 4, hold: 10 })
+   * r.stats.all.winRate // 0.55
+   * await vn.stock('FPT').backtest((bars) => bars[bars.length - 1].close > bars[bars.length - 2].high, { tp: 5, sl: 3, hold: 5, range: '5y' })
+   */
+  async backtest(signal: Signal | PresetName, options: BacktestOptions & { range?: Range | { from: string; to?: string } }): Promise<BacktestResult> {
+    const fn = resolveSignal(signal);
+    checkBacktest(options);
+    const trades = runBacktest(this.symbol, await this.history(options.range ?? "2y"), fn, options);
+    return { trades, stats: summarize(trades) };
+  }
+
+  /**
+   * Past sessions whose setup (RSI, MACD histogram, volume z-score, EMA slope, distance to the
+   * 52-week high) looks like the last one, with the percent change 5, 20 and 60 sessions later.
+   * Reads 5 years of daily bars by default. Experimental: similar setups do not imply similar outcomes.
+   * @experimental
+   * @example
+   * const s = await vn.stock('FPT').similar({ top: 10 })
+   * s.summary.ret20.avg
+   */
+  async similar(options: SimilarOptions & { range?: Range } = {}): Promise<SimilarResult> {
+    return findSimilar(this.symbol, await this.history(options.range ?? "5y"), options);
   }
 }
 

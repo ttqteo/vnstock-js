@@ -52,6 +52,12 @@ export interface BacktestStats {
   avgHeld: number | null;
 }
 
+export interface BacktestResult {
+  /** Oldest signal first. */
+  trades: Trade[];
+  stats: { all: BacktestStats; byTag: Record<string, BacktestStats> };
+}
+
 /** Rounds to 3 decimals; not a unit change. */
 function round3(n: number): number {
   return Math.round(n * 1000) / 1000;
