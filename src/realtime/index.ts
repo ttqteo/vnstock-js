@@ -1,4 +1,3 @@
-import { EventEmitter } from "events";
 import { RealtimeQuote } from "../models/normalized";
 import { ParseError } from "../errors";
 import { RealtimeClientOptions } from "./types";
@@ -9,10 +8,14 @@ const DEFAULT_URL = "wss://iboard-pushstream.ssi.com.vn/realtime";
 
 // Browsers and Node >= 22 ship a global WebSocket; older Node needs the ws package.
 function createWebSocket(url: string): any {
-  var G: any = typeof globalThis !== "undefined" ? (globalThis as any).WebSocket : undefined;
+  const G: any = typeof globalThis !== "undefined" ? (globalThis as any).WebSocket : undefined;
   if (G) return new G(url);
-  var WS = require("ws");
-  return new WS(url);
+  try {
+    const WS = require("ws");
+    return new WS(url);
+  } catch (err) {
+    throw new Error("No WebSocket available: use Node 22+ or install ws, or watch with { mode: 'poll' }. " + (err instanceof Error ? err.message : ""));
+  }
 }
 
 export function parseData(str: string): RealtimeQuote {
@@ -51,7 +54,30 @@ export function parseData(str: string): RealtimeQuote {
   }
 }
 
-export class RealtimeClient extends EventEmitter {
+type Listener = (...args: any[]) => void;
+
+/** Just enough of an event emitter to keep Node's `events` out of browser bundles. */
+class Emitter {
+  private handlers: Record<string, Listener[]> = {};
+
+  on(event: string, fn: Listener): this {
+    (this.handlers[event] = this.handlers[event] || []).push(fn);
+    return this;
+  }
+
+  off(event: string, fn: Listener): this {
+    this.handlers[event] = (this.handlers[event] || []).filter((f) => f !== fn);
+    return this;
+  }
+
+  emit(event: string, ...args: any[]): boolean {
+    const fns = (this.handlers[event] || []).slice();
+    for (const fn of fns) fn(...args);
+    return fns.length > 0;
+  }
+}
+
+export class RealtimeClient extends Emitter {
   private readonly url: string;
   private readonly autoReconnect: boolean;
   private readonly reconnectInterval: number;
@@ -67,7 +93,6 @@ export class RealtimeClient extends EventEmitter {
 
   constructor(opts?: RealtimeClientOptions) {
     super();
-    Object.setPrototypeOf(this, RealtimeClient.prototype);
 
     var o = opts || {};
     this.url = o.url || DEFAULT_URL;
