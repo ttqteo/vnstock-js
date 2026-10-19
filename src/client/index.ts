@@ -4,13 +4,27 @@ import { createDatasets, Datasets } from "../data/datasets";
 import { VciAdapter } from "../adapters/vci";
 import { StockDataAdapter } from "../adapters/types";
 import { InvalidParameterError } from "../errors";
-import { Quote } from "../types";
+import { Quote, Range } from "../types";
 import { SymbolInfo } from "../models/normalized";
 import { ictToday } from "../shared/time";
 import { search as searchSymbols, getByExchange, getByIndustry } from "../core/listing/directory";
 import { isTradeDay, nextTradeDay, prevTradeDay, holidays } from "../core/market/calendar";
 import { StockHandle, IndexHandle } from "./stock";
-import { overview, marketContext, breadth, liquidity, foreignFlow, ExchangeOption, MarketOverview, MarketContext } from "./market";
+import {
+  overview,
+  marketContext,
+  breadth,
+  liquidity,
+  foreignFlow,
+  marketSeries,
+  normalizeExchange,
+  ExchangeOption,
+  MarketOverview,
+  MarketContext,
+  MarketForeignFlow,
+  MarketForeignDay,
+} from "./market";
+import { createForeignHistory, daysFor, ForeignHistory } from "../data/foreign";
 import { screen, statisticsFetcher, isPrebuiltField, ScreenOptions, ScreenRow } from "./screen";
 import { gold, fx, GoldSource } from "./commodity";
 import { news, NewsOptions } from "./news";
@@ -48,6 +62,7 @@ export interface ClientContext {
   datasets: Datasets;
   source: ClientSource;
   now: () => number;
+  foreign: ForeignHistory;
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -71,12 +86,14 @@ export function createClient(options: ClientOptions = {}) {
   const transport = createTransport({ proxy: options.proxy, timeout: options.timeout, retries: options.retries, fetch: options.fetch });
   const storage = options.storage || memoryStorage();
   const source: ClientSource = options._source || (new VciAdapter({ cache: options.cache, transport }) as ClientSource);
+  const now = options.now || Date.now;
   const ctx: ClientContext = {
     transport,
     storage,
     datasets: options._datasets || createDatasets({ transport, storage }),
     source,
-    now: options.now || Date.now,
+    now,
+    foreign: createForeignHistory({ transport, storage, now }),
   };
   const fetchStatistics = source.fetchStatistics ? source.fetchStatistics.bind(source) : statisticsFetcher(transport);
   if (options.preload) {
@@ -98,6 +115,24 @@ export function createClient(options: ClientOptions = {}) {
     return opts.asOf ? marketContext(source, o) : overview(source, o);
   }
 
+  /**
+   * Board-wide foreign buy/sell in dong. Without a range, the current session with top net buyers
+   * and sellers; with a range, one row per recorded session, oldest first (recording began in 2026,
+   * earlier sessions are absent).
+   * @example
+   * await vn.market.foreign({ top: 5 })
+   * await vn.market.foreign({ range: '1mo', exchange: 'ALL' })
+   */
+  function marketForeign(opts?: ExchangeOption & { top?: number }): Promise<MarketForeignFlow>;
+  function marketForeign(opts: ExchangeOption & { range: Range | { from: string; to?: string } }): Promise<MarketForeignDay[]>;
+  async function marketForeign(
+    opts: ExchangeOption & { top?: number; range?: Range | { from: string; to?: string } } = {}
+  ): Promise<MarketForeignFlow | MarketForeignDay[]> {
+    if (opts.range === undefined) return foreignFlow(source, { ...opts, now: ctx.now() });
+    const exchange = normalizeExchange(opts.exchange);
+    return marketSeries(await daysFor(ctx.foreign, opts.range, ctx.now()), exchange);
+  }
+
   const marketApi = Object.assign(market, {
     /**
      * Advance/decline counts of the current session.
@@ -111,12 +146,7 @@ export function createClient(options: ClientOptions = {}) {
      * await vn.market.liquidity({ index: 'VN30' })
      */
     liquidity: (opts: { index?: string; asOf?: string } = {}) => liquidity(source, { ...opts, now: ctx.now() }),
-    /**
-     * Foreign buy/sell of the current session in dong, with top net buyers and sellers.
-     * @example
-     * await vn.market.foreign({ top: 5 })
-     */
-    foreign: (opts: ExchangeOption & { top?: number } = {}) => foreignFlow(source, { ...opts, now: ctx.now() }),
+    foreign: marketForeign,
     /**
      * Market regime, liquidity against its norm, breadth and foreign flow, for an LLM. With asOf,
      * breadth and foreign flow are null and `notes` says why.

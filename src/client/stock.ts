@@ -1,12 +1,13 @@
 import { Bar, Interval, Quote, Range } from "../types";
 import { resolveWindow, sourceInterval } from "./range";
 import { resample } from "../compute/resample";
-import { InvalidParameterError, InvalidSymbolError } from "../errors";
+import { InvalidSymbolError } from "../errors";
 import { closest } from "../shared/suggest";
 import { isIndexSymbol } from "../shared/time";
 import { createCompany, financials, Company, FinancialStatement, StatementKind } from "./company";
 import { buildContext, contextPrompt, AIContext } from "./context";
-import { symbolForeignFlow, ForeignFlow } from "./market";
+import { symbolForeignFlow, symbolSeries, ForeignFlow } from "./market";
+import { daysFor } from "../data/foreign";
 import { patternReport, PatternReport } from "../indicators/report";
 import { marketHealth, MarketHealth, MarketHealthOptions } from "../indicators/oneil";
 import type { ClientContext } from "./index";
@@ -207,16 +208,23 @@ export class StockHandle extends BaseHandle {
   }
 
   /**
-   * Foreign buy/sell of the current session, in dong. Flow history is not available yet.
+   * Foreign buy/sell of the current session from the price board, in dong.
    * @example
    * (await vn.stock('FPT').foreign()).netValue
    */
-  async foreign(range?: Range): Promise<ForeignFlow> {
-    if (range !== undefined) {
-      throw new InvalidParameterError("range", range, undefined, "Foreign flow history is not available yet; call foreign() for the current session.");
-    }
+  foreign(): Promise<ForeignFlow>;
+  /**
+   * Foreign buy/sell per recorded session over a range, oldest first, in dong. Recording began in
+   * 2026, earlier sessions are absent; a session without foreign trades in this stock shows zeros.
+   * @example
+   * const days = await vn.stock('FPT').foreign('3mo')
+   * days.reduce((sum, d) => sum + d.netValue, 0)
+   */
+  foreign(range: Range | { from: string; to?: string }): Promise<ForeignFlow[]>;
+  async foreign(range?: Range | { from: string; to?: string }): Promise<ForeignFlow | ForeignFlow[]> {
     await this.ensureKnown();
-    return symbolForeignFlow(this.ctx.source, this.symbol, { now: this.ctx.now() });
+    if (range === undefined) return symbolForeignFlow(this.ctx.source, this.symbol, { now: this.ctx.now() });
+    return symbolSeries(await daysFor(this.ctx.foreign, range, this.ctx.now()), this.symbol);
   }
 }
 

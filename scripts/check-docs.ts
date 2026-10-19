@@ -149,6 +149,8 @@ function checkHandles(missing: string[]): void {
     if (!ts.isClassDeclaration(s) || !s.name) continue;
     for (const m of s.members) {
       if (!ts.isMethodDeclaration(m)) continue;
+      // An overloaded method is documented on its signatures; its implementation is not public.
+      if (m.body && s.members.some((o) => o !== m && ts.isMethodDeclaration(o) && !o.body && memberName(o) === memberName(m))) continue;
       const mods = ts.getCombinedModifierFlags(m);
       if (mods & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) continue;
       if (!hasExample(m)) missing.push(`${file}: ${s.name.text}.${memberName(m)}`);

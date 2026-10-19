@@ -4,6 +4,20 @@ import { InvalidParameterError } from "../../src/errors";
 import { Bar, Quote } from "../../src/types";
 
 const NOW = Date.parse("2026-10-14T03:00:00Z");
+const FOREIGN = "https://raw.githubusercontent.com/ttqteo/vnstock-js/master/data/foreign";
+
+function foreignServer() {
+  const day = (date: string, rows: any[]) => ({ date, rows, totals: {} });
+  const files: Record<string, unknown> = {
+    "index.json": { months: ["2026-09", "2026-10"] },
+    "2026/09.json": { month: "2026-09", days: [day("2026-09-01", [["FPT", "HOSE", 1, 0, 127000, 0]]), day("2026-09-15", [["FPT", "HOSE", 100, 40, 12700000, 5080000]])] },
+    "2026/10.json": { month: "2026-10", days: [day("2026-10-13", [["SHS", "HNX", 10, 0, 200000, 0]])] },
+  };
+  return async (url: any) => {
+    const key = String(url).replace(FOREIGN + "/", "");
+    return key in files ? new Response(JSON.stringify(files[key])) : new Response("", { status: 404 });
+  };
+}
 
 const day = (time: string, c: number): Bar => ({ time, open: c, high: c, low: c, close: c, volume: 100, value: c * 100 });
 
@@ -148,13 +162,14 @@ describe("stock handle", () => {
     expect(st.rows[0].values.isa1).toBe(7.02e13);
   });
 
-  it("foreign returns the current session in dong and refuses a range for now", async () => {
+  it("foreign returns the current session, or the recorded sessions of a range", async () => {
     expect(await client().stock("FPT").foreign()).toMatchObject({ symbol: "FPT", date: "2026-10-14", buyValue: 127000000, unit: "VND" });
-    await expect(
-      client()
-        .stock("FPT")
-        .foreign("ytd" as any)
-    ).rejects.toMatchObject({ hint: expect.stringContaining("current session") });
+    const days = await client(fakeSource(), foreignServer()).stock("FPT").foreign("1mo");
+    expect(days.map((d) => [d.date, d.netValue])).toEqual([
+      ["2026-09-15", 7620000],
+      ["2026-10-13", 0],
+    ]);
+    expect((await client(fakeSource(), foreignServer()).stock("FPT").foreign("1d")).map((d) => d.date)).toEqual(["2026-10-13"]);
   });
 
   it("context and prompt use daily bars up to asOf", async () => {
@@ -198,6 +213,16 @@ describe("client", () => {
     expect((await vn.market.breadth()).advancing).toBe(2);
     expect((await vn.market.liquidity()).index).toBe("VNINDEX");
     expect((await vn.market.foreign({ top: 1 })).topNetBuy).toHaveLength(1);
+  });
+
+  it("market.foreign with a range sums the recorded sessions of an exchange", async () => {
+    const vn = client(fakeSource(), foreignServer());
+    const all = await vn.market.foreign({ range: "1mo", exchange: "ALL" });
+    expect(all.map((d) => [d.date, d.netValue])).toEqual([
+      ["2026-09-15", 7620000],
+      ["2026-10-13", 200000],
+    ]);
+    expect((await vn.market.foreign({ range: "1mo" }))[1]).toMatchObject({ exchange: "HOSE", netValue: 0 });
   });
 
   it("screen runs where filters with per-symbol statistics", async () => {

@@ -3,6 +3,8 @@ import { Storage } from "../storage";
 import { ApiError, DataUnavailableError } from "../errors";
 import { ictToday } from "../shared/time";
 import { DEFAULT_FOREIGN_BASE_URL, FOREIGN_TTL_MS } from "./urls";
+import { Range } from "../types";
+import { resolveWindow } from "../client/range";
 
 /** [symbol, exchange, buyVolume, sellVolume, buyValue, sellValue], values in dong. */
 export type ForeignRow = [string, string, number, number, number, number];
@@ -136,4 +138,17 @@ export function createForeignHistory(o: ForeignHistoryOptions): ForeignHistory {
       return out;
     },
   };
+}
+
+/**
+ * Recorded sessions for a range or dates; "1d" and "5d" keep the last 1 or 5 sessions like history().
+ * @example
+ * const days = await daysFor(history, "1mo", Date.now());
+ */
+export async function daysFor(history: ForeignHistory, input: Range | { from: string; to?: string }, now: number): Promise<ForeignDay[]> {
+  const win = resolveWindow(input, now);
+  const days = await history.days(win.from, win.to);
+  if (input === "1d") return days.slice(-1);
+  if (input === "5d") return days.slice(-5);
+  return days;
 }
