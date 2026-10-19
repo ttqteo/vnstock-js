@@ -63,6 +63,30 @@ export interface MarketLiquidity {
   unit: VndUnit;
 }
 
+/** One minute of the session. */
+export interface IntradayPoint {
+  time: string;
+  /** Index level in points. */
+  close: number;
+  /** Session turnover up to this minute, in dong. */
+  value: number;
+  /** Previous session's turnover up to the same clock time, null without a previous session. */
+  valuePrevious: number | null;
+}
+
+export interface MarketIntraday {
+  index: string;
+  date: string;
+  previousDate: string | null;
+  /** Minutes with trades, oldest first; the lunch break has none and the closing auction is one 14:45 point. */
+  points: IntradayPoint[];
+  /** The last point against the previous session at the same clock time; changePercent in percent. */
+  liquidity: { value: number; valuePrevious: number | null; changePercent: number | null; unit: VndUnit };
+  /** Board breadth when called, not over time. */
+  breadth: MarketBreadth;
+  unit: VndUnit;
+}
+
 export interface MarketOverview {
   date: string;
   index: IndexSnapshot;
@@ -259,6 +283,41 @@ export function averageLiquidityOf(bars: Bar[], period: number = 20): number {
   return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
 }
 
+/** Turnover curve of the last session in minute bars against the session before it, by clock time. */
+export function intradayOf(bars: Bar[], index: string): Omit<MarketIntraday, "breadth"> {
+  if (bars.length === 0) throw new Error("No intraday bars available for " + index);
+  const date = bars[bars.length - 1].time.substring(0, 10);
+  const today = bars.filter((b) => b.time.substring(0, 10) === date);
+  const earlier = bars.filter((b) => b.time.substring(0, 10) < date);
+  const previousDate = earlier.length > 0 ? earlier[earlier.length - 1].time.substring(0, 10) : null;
+  const prev = earlier.filter((b) => b.time.substring(0, 10) === previousDate);
+
+  const points: IntradayPoint[] = [];
+  let value = 0;
+  let prevValue: number | null = null;
+  let j = 0;
+  for (const b of today) {
+    if (b.value !== null) value = b.value;
+    const clock = b.time.substring(11, 19);
+    while (j < prev.length && prev[j].time.substring(11, 19) <= clock) {
+      const v = prev[j].value;
+      if (v !== null) prevValue = v;
+      j++;
+    }
+    points.push({ time: b.time, close: b.close, value, valuePrevious: previousDate === null ? null : prevValue });
+  }
+  const last = points[points.length - 1];
+  const vp = last.valuePrevious;
+  return {
+    index,
+    date,
+    previousDate,
+    points,
+    liquidity: { value: last.value, valuePrevious: vp, changePercent: vp !== null && vp !== 0 ? round3(((last.value - vp) / vp) * 100) : null, unit: "VND" },
+    unit: "VND",
+  };
+}
+
 /** Last index level in points with the change against the previous bar. */
 export function indexSnapshot(bars: Bar[], symbol: string): IndexSnapshot {
   if (bars.length === 0) throw new Error("No index bars available for " + symbol);
@@ -329,6 +388,28 @@ async function quotesFor(source: MarketSource, exchange: Exchange | "ALL"): Prom
 export async function liquidity(source: MarketSource, options: { index?: string; asOf?: string } & ClockOption = {}): Promise<MarketLiquidity> {
   const symbol = (options.index ?? DEFAULT_INDEX).toUpperCase();
   return liquidityOf(await indexHistory(source, symbol, { asOf: options.asOf, countBack: 30, now: options.now }), symbol);
+}
+
+// Two sessions are about 455 minute bars; VCI returns countBack bars ending at `to`.
+const INTRADAY_COUNT_BACK = 600;
+
+/**
+ * Turnover by minute of the current (or last) session against the previous session at the same
+ * clock time, with board breadth now. Money in dong, the index in points.
+ * @example
+ * const d = await intraday(source, { exchange: "HOSE" });
+ */
+export async function intraday(source: MarketSource, options: ExchangeOption & { index?: string } = {}): Promise<MarketIntraday> {
+  const exchange = normalizeExchange(options.exchange);
+  const symbol = (options.index ?? DEFAULT_INDEX).toUpperCase();
+  if (!isIndexSymbol(symbol)) throw new InvalidParameterError("index", options.index, ["VNINDEX", "VN30", "VN100", "HNXINDEX", "HNX30", "HNXUPCOMINDEX"]);
+  const to = ictToday(options.now);
+  const [res, quotes] = await Promise.all([
+    source.fetchBars({ symbols: [symbol], from: shiftDays(to, -10), to, frame: "ONE_MINUTE", countBack: INTRADAY_COUNT_BACK }),
+    quotesFor(source, exchange),
+  ]);
+  const curve = intradayOf(res[symbol] || [], symbol);
+  return { ...curve, breadth: breadthOf(quotes, exchange, curve.date) };
 }
 
 /**
