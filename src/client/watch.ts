@@ -61,11 +61,11 @@ function round3(n: number): number {
   return Math.round(n * 1000) / 1000;
 }
 
-function asError(err: unknown): Error {
+export function asError(err: unknown): Error {
   return err instanceof Error ? err : new Error(String(err));
 }
 
-function warn(err: Error): void {
+export function warn(err: Error): void {
   console.warn("vnstock-js watch: " + err.message);
 }
 
