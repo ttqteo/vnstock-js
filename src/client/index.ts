@@ -304,7 +304,14 @@ export function createClient(options: ClientOptions = {}) {
       const fields = Object.keys((opts && opts.where) || {});
       if (opts && opts.sort) fields.push(opts.sort.replace(/^-/, ""));
       const ratios = fields.some(isPrebuiltField) ? await ctx.datasets.ratios() : null;
-      return screen({ ...source, fetchStatistics } as any, opts, ratios);
+      // Wrapped, not spread: VciAdapter keeps its methods on the prototype.
+      const screenSource = {
+        fetchSymbolsByGroup: (group: string) => source.fetchSymbolsByGroup(group),
+        fetchQuotes: (symbols: string[]) => source.fetchQuotes(symbols),
+        fetchSymbolsByIndustries: () => source.fetchSymbolsByIndustries(),
+        fetchStatistics,
+      };
+      return screen(screenSource, opts, ratios);
     },
 
     /**

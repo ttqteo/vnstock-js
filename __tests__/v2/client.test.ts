@@ -244,6 +244,12 @@ describe("client", () => {
     expect(rows[0].marketCap).toBe(185e12);
   });
 
+  it("screen keeps a class source's prototype methods", async () => {
+    // VciAdapter is a class: spreading it into a plain object would drop its methods.
+    const rows = await client(Object.create(fakeSource())).screen({ group: "VN30", where: { pe: { lt: 15 } } });
+    expect(rows.map((r) => r.symbol)).toEqual(["FPT", "VCB"]);
+  });
+
   it("search and symbols read the symbol dataset", async () => {
     const vn = client();
     expect((await vn.search("fpt")).map((s) => s.symbol)).toEqual(["FPT"]);
