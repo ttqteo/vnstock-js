@@ -93,6 +93,17 @@ const all = await vn.market.foreign({ range: { from: '2026-10-01' }, exchange: '
 console.log(fpt.reduce((sum, d) => sum + d.netValue, 0), hose.at(-1)?.netValue, all.length)
 ```
 
+### Thanh khoản trong phiên
+
+`vn.market.intraday()` trả thanh khoản luỹ kế theo từng phút của phiên hiện tại (phiên gần nhất khi thị trường đã đóng), so với phiên trước tại cùng giờ, kèm độ rộng thị trường lúc gọi. Giờ nghỉ trưa không có điểm nào, phiên ATC là một điểm lúc 14:45.
+
+```ts
+import { vn } from 'vnstock-js'
+
+const d = await vn.market.intraday({ exchange: 'HOSE' })
+console.log(d.liquidity.value, d.liquidity.changePercent, d.breadth.advancing, d.points.length)
+```
+
 ## Sàng lọc
 
 ```ts
@@ -153,6 +164,22 @@ setTimeout(() => {
 ```
 
 `mode: 'poll'` hỏi bảng giá mỗi `interval` ms (mặc định 5 giây). Dùng chế độ này trên serverless và trên trình duyệt đi qua proxy, nơi không giữ được WebSocket lâu. Node 18 đến 21 cần cài thêm `ws` để dùng chế độ stream.
+
+### Cảnh báo
+
+`alert()` chạy trên `watch()` và trả hàm dừng. `when: 'breakout'` báo một lần mỗi phiên khi giá khớp vượt đỉnh cao nhất của `lookback` phiên trước (mặc định 20, không tính phiên hôm nay). Truyền hàm thì cảnh báo chạy mỗi khi hàm đổi từ `false` sang `true`. Không có gì được lưu lại: cảnh báo sống cùng tiến trình.
+
+```ts
+import { vn } from 'vnstock-js'
+
+const stopBreakout = vn.stock('FPT').alert({ when: 'breakout' }, (e) => console.log(e.time, e.price, e.level))
+const stopPrice = vn.stock('HPG').alert({ when: (t) => t.price >= 30000, mode: 'poll' }, (e) => console.log(e.price))
+
+setTimeout(() => {
+  stopBreakout()
+  stopPrice()
+}, 60000)
+```
 
 ## Danh mục mã, lịch giao dịch, vàng, tỷ giá, tin tức
 

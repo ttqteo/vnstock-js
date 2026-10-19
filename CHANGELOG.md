@@ -2,11 +2,11 @@
 
 ## Chưa phát hành (2.0.0)
 
-Bản 2.0.0 làm lại API từ đầu. Mục này ghi phần đã xong của mốc M1 (nền tảng, chỉ báo, client mới, gỡ v1) và M2 (danh mục, lịch sử khối ngoại, theo dõi giá). Hướng dẫn nâng cấp chi tiết sẽ nằm trong MIGRATION.md.
+Bản 2.0.0 làm lại API từ đầu. Mục này ghi phần đã xong của mốc M1 (nền tảng, chỉ báo, client mới, gỡ v1), M2 (danh mục, lịch sử khối ngoại, theo dõi giá) và M3 (cảnh báo, thanh khoản trong phiên). Hướng dẫn nâng cấp chi tiết sẽ nằm trong MIGRATION.md.
 
 ### Thay đổi không tương thích
 
-- **API mới**: `import { vn, createClient } from 'vnstock-js'`. `vn.stock('FPT')` trả về một handle với `price()`, `history()`, `company()`, `financials()`, `foreign()`, `context()`, `prompt()`, `patterns()`, `watch()`. `vn.index('VNINDEX')` có `price()`, `history()`, `context()`, `health()`. Cấp client có `prices`, `watch`, `market`, `portfolio`, `screen`, `search`, `symbols`, `calendar`, `gold`, `fx`, `news`, `topMovers`.
+- **API mới**: `import { vn, createClient } from 'vnstock-js'`. `vn.stock('FPT')` trả về một handle với `price()`, `history()`, `company()`, `financials()`, `foreign()`, `context()`, `prompt()`, `patterns()`, `watch()`, `alert()`. `vn.index('VNINDEX')` có `price()`, `history()`, `context()`, `health()`. Cấp client có `prices`, `watch`, `market`, `portfolio`, `screen`, `search`, `symbols`, `calendar`, `gold`, `fx`, `news`, `topMovers`.
 - **Gỡ API v1**: default export, class `Vnstock`, `stock`, `commodity`, `market`, `news`, các hàm easy mode (`quickQuote`, `recentHistory`, `compareSymbols`, `topMovers`), `watchlist`, `realtime` và chỉ báo ở entry gốc không còn nữa.
 - **Không còn `init()`**: danh mục mã, lịch nghỉ và tỷ số quý được tải ở lần dùng đầu, qua một `Storage` (mặc định trong bộ nhớ, `fileStorage()` ở `vnstock-js/node`). `NotInitializedError` bị gỡ.
 - **Tiền tính bằng đồng**: giá cổ phiếu, giá trị giao dịch, vốn hóa, dòng tiền khối ngoại và thanh khoản thị trường trước là nghìn đồng hoặc tỷ đồng, nay là đồng. Chỉ số vẫn là điểm. Realtime cũng trả giá bằng đồng.
@@ -19,6 +19,8 @@ Bản 2.0.0 làm lại API từ đầu. Mục này ghi phần đã xong của m�
 
 ### Mới
 
+- **Cảnh báo**: `vn.stock('FPT').alert({ when: 'breakout' }, cb)` báo một lần mỗi phiên khi giá vượt đỉnh của `lookback` phiên trước. `when` nhận cả hàm `(tick) => boolean`, báo khi hàm đổi từ sai sang đúng. Chạy trên `watch()`, không lưu lại.
+- **Thanh khoản trong phiên**: `vn.market.intraday()` trả đường thanh khoản luỹ kế theo phút so với phiên trước tại cùng giờ, kèm độ rộng thị trường lúc gọi.
 - **Danh mục**: `vn.portfolio({ positions, cash })` định giá theo giá hiện tại, có từng vị thế, nhóm theo môi giới, theo ngành và tổng, tính bằng đồng. `vn.portfolio.save()` và `load()` lưu qua `Storage` (với `fileStorage()` là `~/.vnstock-js/portfolio.json`).
 - **Lịch sử khối ngoại**: `vn.stock('FPT').foreign('3mo')` và `vn.market.foreign({ range: '1mo' })` đọc dữ liệu repo tự ghi mỗi ngày trong `data/foreign`, gộp theo tháng. Chỉ có từ ngày bắt đầu ghi.
 - **Theo dõi giá trực tiếp**: `vn.stock('FPT').watch(cb)` và `vn.watch([...], cb)` dùng chung một kết nối WebSocket và trả hàm dừng. `mode: 'poll'` hỏi bảng giá định kỳ cho serverless và trình duyệt.
@@ -35,6 +37,7 @@ Bản 2.0.0 làm lại API từ đầu. Mục này ghi phần đã xong của m�
 
 ### Sửa
 
+- **Gộp nến 5m, 15m, 30m không còn cộng dồn `value`**: `value` của nến phút từ VCI là giá trị giao dịch luỹ kế trong phiên, trước đây bị cộng thêm nên ra số lớn gấp nhiều lần. Nay mỗi nến gộp giữ giá trị luỹ kế của phút cuối.
 - **Độ mạnh xu hướng không còn phụ thuộc mức giá**: trước đây cùng một xu hướng 0,2%/phiên cho độ mạnh khác nhau giữa mã giá 5 nghìn và mã giá 125 nghìn, và luôn chạm 1 khi giá tính bằng đồng. Nay độ dốc được tính theo phần trăm của EMA20.
 - **CLI không còn crash khi thoát trên Windows** (`UV_HANDLE_CLOSING`) sau khi gọi mạng.
 - **Các script ts-node** (`update-symbols`, `update-ratios`, `record-foreign`) chạy lại được sau khi chuyển sang ES2020.

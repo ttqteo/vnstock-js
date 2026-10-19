@@ -121,6 +121,32 @@ const stop = vn.watch(['FPT', 'VCB'], (t) => console.log(t.symbol, t.price, t.ch
 setTimeout(stop, 30000)
 ```
 
+### Alerts
+
+`alert()` runs on `watch()` and returns a stop function. `'breakout'` fires once per session when the
+price trades above the highest high of the previous `lookback` sessions (default 20); a function
+fires each time it turns from false to true. Nothing is persisted.
+
+```ts
+import { vn } from 'vnstock-js'
+
+const stop = vn.stock('FPT').alert({ when: 'breakout', lookback: 20 }, (e) => console.log(e.price, e.level))
+setTimeout(stop, 30000)
+```
+
+### Intraday dashboard
+
+`vn.market.intraday()` gives session turnover by minute against the previous session at the same
+clock time, plus breadth now. Intraday `Bar.value` from `history({ from, interval: '1m' })` is the
+session total so far, not the minute's own turnover.
+
+```ts
+import { vn } from 'vnstock-js'
+
+const d = await vn.market.intraday()
+for (const p of d.points) console.log(p.time, p.close, p.value, p.valuePrevious)
+```
+
 ### Backtest
 
 Available from 2.0.0 (`vn.stock(s).backtest(signal, opts)`). Until then, compute signals with
