@@ -2,7 +2,7 @@
 
 ## Chưa phát hành (2.0.0)
 
-Bản 2.0.0 làm lại API từ đầu. Mục này ghi phần đã xong của mốc M1 (nền tảng, chỉ báo, client mới, gỡ v1), M2 (danh mục, lịch sử khối ngoại, theo dõi giá), M3 (cảnh báo, thanh khoản trong phiên) và M4 (backtest, phiên tương tự). Hướng dẫn nâng cấp chi tiết sẽ nằm trong MIGRATION.md.
+Bản 2.0.0 làm lại API từ đầu. Mục này ghi phần đã xong của mốc M1 (nền tảng, chỉ báo, client mới, gỡ v1), M2 (danh mục, lịch sử khối ngoại, theo dõi giá), M3 (cảnh báo, thanh khoản trong phiên), M4 (backtest, phiên tương tự) và M5 (MCP, CLI, hướng dẫn nâng cấp). Bảng đối chiếu v1 sang v2 và cách đổi đơn vị nằm trong MIGRATION.md.
 
 ### Thay đổi không tương thích
 
@@ -14,11 +14,14 @@ Bản 2.0.0 làm lại API từ đầu. Mục này ghi phần đã xong của m�
 - **Khoảng thời gian và khung nến**: `history('6mo')` hoặc `history({ from, to, interval })`. Range `1d 5d 1mo 3mo 6mo ytd 1y 2y 5y max`, interval `1m 5m 15m 30m 1h 1d 1w 1mo`. Range kiểu cũ như `6m` báo lỗi kèm gợi ý.
 - **Chỉ báo chuyển sang `vnstock-js/indicators`**, nhận `Bar[]` và trả kết quả theo `time`.
 - **Sàng lọc** dùng `where: { pe: { lt: 15 } }` và `sort: '-roe'` thay cho `filters`, `sortBy`, `order`. Truyền `filters` sẽ báo lỗi kèm gợi ý.
-- **Tham số luôn là `symbol`**. MCP vẫn giữ tên 22 tool; `screen_stocks` nhận thêm `where` và `sort`, `get_financials` nhận thêm `ratios`.
+- **Tham số luôn là `symbol`**. MCP vẫn giữ tên 22 tool cũ; `screen_stocks` nhận thêm `where` và `sort`, `get_financials` nhận thêm `ratios`.
 - **Gỡ axios và date-fns**: mọi request đi qua `fetch` có sẵn. Cần Node 18 trở lên.
 
 ### Mới
 
+- **MCP thêm 5 tool** (tổng 27): `find_patterns`, `get_foreign_history`, `portfolio_summary`, `backtest_signal` (preset `breakout`, `oversold_bounce`, `ema_cross`), `find_similar_setups`.
+- **CLI thêm lệnh** `patterns`, `similar`, `backtest`, `gold`, `compare`, `watchlist`, `screen`, `portfolio` (xem, `add`, `remove`, `cash`). Lệnh mới in cùng nội dung với tool MCP tương ứng, `--json` cho dữ liệu.
+- **MIGRATION.md**: bảng đối chiếu từng lời gọi v1 sang v2 và mục đơn vị.
 - **Backtest kiểu event study**: `vn.stock('FPT').backtest(signal, { tp, sl, hold })` và `vn.backtest(symbols, signal, opts)` vào lệnh ở giá mở cửa phiên sau tín hiệu, thoát theo chốt lời, cắt lỗ hoặc hết số phiên giữ. `tp`, `sl`, `ret` tính bằng phần trăm. Tín hiệu là hàm trên các nến tới phiên đang xét, hoặc preset `breakout`, `oversold_bounce`, `ema_cross`. Thống kê chung và theo nhãn.
 - **Phiên tương tự** (thử nghiệm): `vn.stock('FPT').similar({ top })` tìm các phiên có trạng thái kỹ thuật giống phiên gần nhất và lợi nhuận 5, 20, 60 phiên sau đó.
 - **Cảnh báo**: `vn.stock('FPT').alert({ when: 'breakout' }, cb)` báo một lần mỗi phiên khi giá vượt đỉnh của `lookback` phiên trước. `when` nhận cả hàm `(tick) => boolean`, báo khi hàm đổi từ sai sang đúng. Chạy trên `watch()`, không lưu lại.
@@ -39,6 +42,7 @@ Bản 2.0.0 làm lại API từ đầu. Mục này ghi phần đã xong của m�
 
 ### Sửa
 
+- **`vn.screen()` chạy được với nguồn VCI thật**: trước đây nguồn bị spread thành object thường nên mất các method của class, mọi lần sàng lọc báo `fetchSymbolsByGroup is not a function`.
 - **Gộp nến 5m, 15m, 30m không còn cộng dồn `value`**: `value` của nến phút từ VCI là giá trị giao dịch luỹ kế trong phiên, trước đây bị cộng thêm nên ra số lớn gấp nhiều lần. Nay mỗi nến gộp giữ giá trị luỹ kế của phút cuối.
 - **Độ mạnh xu hướng không còn phụ thuộc mức giá**: trước đây cùng một xu hướng 0,2%/phiên cho độ mạnh khác nhau giữa mã giá 5 nghìn và mã giá 125 nghìn, và luôn chạm 1 khi giá tính bằng đồng. Nay độ dốc được tính theo phần trăm của EMA20.
 - **CLI không còn crash khi thoát trên Windows** (`UV_HANDLE_CLOSING`) sau khi gọi mạng.

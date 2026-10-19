@@ -303,7 +303,7 @@ Với Claude Desktop, thêm vào `claude_desktop_config.json`:
 }
 ```
 
-Server có 22 công cụ: giá, lịch sử, tìm mã, top tăng giảm, lịch giao dịch, thông tin công ty, cổ tức, sự kiện, báo cáo tài chính, sàng lọc, bối cảnh kỹ thuật cho AI, độ rộng, khối ngoại, bối cảnh thị trường, vàng, tỷ giá, tin tức và watchlist. Số tiền trả về tính bằng đồng.
+Server có 27 công cụ: giá, lịch sử, tìm mã, top tăng giảm, lịch giao dịch, thông tin công ty, cổ tức, sự kiện, báo cáo tài chính, sàng lọc, bối cảnh kỹ thuật cho AI, độ rộng, khối ngoại và lịch sử khối ngoại, bối cảnh thị trường, vàng, tỷ giá, tin tức, watchlist, pattern kỹ thuật, danh mục, backtest theo preset (`breakout`, `oversold_bounce`, `ema_cross`) và phiên tương tự. Dữ liệu trả về tính bằng đồng; phần tóm tắt hiển thị dạng dễ đọc như `125.8k`, `19.2 nghìn tỷ`.
 
 ## CLI
 
@@ -314,9 +314,19 @@ npx vnstock-js market                   # tổng quan thị trường
 npx vnstock-js foreign --top 5          # khối ngoại
 npx vnstock-js search "ngân hàng"
 npx vnstock-js symbols --exchange HOSE
+npx vnstock-js compare FPT VCB HPG       # so sánh giá
+npx vnstock-js gold                      # giá vàng, đồng/lượng
+npx vnstock-js patterns FPT              # vùng hỗ trợ/kháng cự, mẫu nến, Turtle
+npx vnstock-js screen --group VN30 --where "pe<15,roe>0.15" --sort -roe
+npx vnstock-js backtest FPT VCB --preset breakout --tp 7 --sl 4 --hold 10
+npx vnstock-js similar FPT --top 5
+npx vnstock-js portfolio add FPT 100 120000 --broker DNSE
+npx vnstock-js portfolio                 # định giá danh mục đã lưu
+npx vnstock-js watchlist add bank VCB TCB
+npx vnstock-js watchlist quote bank
 ```
 
-Thêm `--json` hoặc `--csv` để dùng trong script.
+Thêm `--json` để lấy dữ liệu dạng JSON cho script (`--csv` với các lệnh giá, lịch sử, tìm mã, thị trường, khối ngoại). Danh mục và watchlist lưu ở `~/.vnstock-js`.
 
 ## Nâng cấp từ v1
 
@@ -330,7 +340,7 @@ Bản 2.0.0 thay toàn bộ API. Thay đổi chính:
 - Chỉ báo chuyển sang `vnstock-js/indicators`.
 - Sàng lọc dùng `where` và `sort` thay vì `filters`, `sortBy`, `order`.
 
-Hướng dẫn chi tiết sẽ có trong MIGRATION.md trước khi phát hành 2.0.0.
+Bảng đối chiếu từng lời gọi và cách đổi đơn vị nằm trong [MIGRATION.md](MIGRATION.md).
 
 ## Nguồn dữ liệu
 

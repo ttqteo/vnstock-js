@@ -21,7 +21,10 @@ that keep answers correct, then copyable recipes. Every `ts` block here is type-
   `vnstock-js/proxy` and use `createClient({ proxy: '/api/vnstock' })`.
 - **Errors carry `code` and usually `hint`.** Show the hint to the user: an unknown symbol says
   `Did you mean "FPT"?`, a v1-style range says which range to use.
-- **Foreign flow is the current session only** until flow history ships.
+- **Foreign flow**: `foreign()` is the current session; `foreign('3mo')` is recorded history, which
+  starts in 2026 (earlier sessions are absent, not zero).
+- **Backtest `tp`, `sl` and `ret` are percent** (`tp: 7` is +7%); `winRate` is a fraction.
+- **Upgrading v1 code**: `MIGRATION.md` in the package maps every v1 call and unit to v2.
 - **Screening needs a universe**: `group` (VN30, HNX30...) or `exchange` (HOSE, HNX, UPCOM).
 - Indicators live in `vnstock-js/indicators`, take `Bar[]` and make no network calls.
 
