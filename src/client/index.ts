@@ -3,10 +3,12 @@ import { Storage, memoryStorage } from "../storage";
 import { createDatasets, Datasets } from "../data/datasets";
 import { VciAdapter } from "../adapters/vci";
 import { StockDataAdapter } from "../adapters/types";
-import { InvalidParameterError } from "../errors";
+import { InvalidParameterError, InvalidSymbolError, ParseError } from "../errors";
 import { Quote, Range } from "../types";
 import { SymbolInfo } from "../models/normalized";
 import { ictToday } from "../shared/time";
+import { closest } from "../shared/suggest";
+import { checkPortfolio, valuePortfolio, PortfolioInput, PortfolioSummary } from "../compute/portfolio";
 import { search as searchSymbols, getByExchange, getByIndustry } from "../core/listing/directory";
 import { isTradeDay, nextTradeDay, prevTradeDay, holidays } from "../core/market/calendar";
 import { StockHandle, IndexHandle } from "./stock";
@@ -66,6 +68,7 @@ export interface ClientContext {
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const PORTFOLIO_KEY = "portfolio";
 
 function checkDate(date: string): string {
   if (!DATE_RE.test(date)) throw new InvalidParameterError("date", date, undefined, "Dates are YYYY-MM-DD.");
@@ -156,6 +159,56 @@ export function createClient(options: ClientOptions = {}) {
     context: (opts: ExchangeOption & { index?: string; asOf?: string } = {}) => marketContext(source, { ...opts, now: ctx.now() }),
   });
 
+  /** Throws InvalidSymbolError with a suggestion for the first symbol not in the symbol list. */
+  async function checkSymbols(symbols: string[]): Promise<void> {
+    const all = (await ctx.datasets.symbols()).map((s) => s.symbol);
+    for (const s of symbols) if (!all.includes(s)) throw new InvalidSymbolError(s, closest(s, all) || undefined);
+  }
+
+  /**
+   * Values holdings at live prices: per position, per broker, per industry and in total. Money in
+   * dong, `cost` per share in dong, pnlPct in percent, weight as a fraction of NAV.
+   * @example
+   * const p = await vn.portfolio({ positions: [{ symbol: 'FPT', quantity: 100, cost: 120000 }], cash: 5000000 })
+   * p.totals.nav
+   */
+  async function portfolio(input: PortfolioInput): Promise<PortfolioSummary> {
+    checkPortfolio(input);
+    const symbols = Array.from(new Set(input.positions.map((p) => p.symbol.toUpperCase())));
+    await checkSymbols(symbols);
+    const quotes = symbols.length === 0 ? [] : await source.fetchQuotes(symbols);
+    return valuePortfolio(input, quotes, await ctx.datasets.symbols(), ictToday(ctx.now()));
+  }
+
+  const portfolioApi = Object.assign(portfolio, {
+    /**
+     * Holdings kept in the client storage under "portfolio" (~/.vnstock-js/portfolio.json with
+     * fileStorage), or no positions when nothing is stored.
+     * @example
+     * await vn.portfolio(await vn.portfolio.load())
+     */
+    async load(): Promise<PortfolioInput> {
+      const raw = await storage.get(PORTFOLIO_KEY);
+      if (!raw) return { positions: [] };
+      try {
+        const v = JSON.parse(raw);
+        checkPortfolio(v);
+        return { positions: v.positions, cash: v.cash };
+      } catch (err) {
+        throw new ParseError("Stored portfolio is not valid: " + (err instanceof Error ? err.message : String(err)), err instanceof Error ? err : undefined);
+      }
+    },
+    /**
+     * Checks holdings, then keeps them in the client storage.
+     * @example
+     * await vn.portfolio.save({ positions: [{ symbol: 'FPT', quantity: 100, cost: 120000, broker: 'DNSE' }], cash: { DNSE: 5000000 } })
+     */
+    async save(input: PortfolioInput): Promise<void> {
+      checkPortfolio(input);
+      await storage.set(PORTFOLIO_KEY, JSON.stringify({ positions: input.positions, cash: input.cash }, null, 2));
+    },
+  });
+
   return {
     /**
      * Handle for one listed stock. Creating it is free; the symbol is checked on first call.
@@ -188,6 +241,7 @@ export function createClient(options: ClientOptions = {}) {
     },
 
     market: marketApi,
+    portfolio: portfolioApi,
 
     /**
      * Screens a group or exchange with where filters; values in dong, ratios as fractions.

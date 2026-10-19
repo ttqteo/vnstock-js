@@ -316,3 +316,39 @@ describe("client additions for the CLI and MCP", () => {
     expect(ctx.breadth).not.toBeNull();
   });
 });
+
+describe("portfolio", () => {
+  it("values positions at live prices in dong", async () => {
+    const p = await client().portfolio({ positions: [{ symbol: "fpt", quantity: 100, cost: 120000, broker: "DNSE" }], cash: { DNSE: 1000000 } });
+    expect(p.positions[0]).toMatchObject({ symbol: "FPT", price: 127000, value: 12700000, pnl: 700000, industry: "Công nghệ" });
+    expect(p.totals).toMatchObject({ value: 12700000, cash: 1000000, nav: 13700000 });
+    expect(p.byBroker.DNSE.nav).toBe(13700000);
+    expect(p.date).toBe("2026-10-14");
+  });
+
+  it("rejects unknown symbols with a suggestion before asking for prices", async () => {
+    const src = fakeSource();
+    const spy = jest.spyOn(src, "fetchQuotes");
+    await expect(client(src).portfolio({ positions: [{ symbol: "FTP", quantity: 1, cost: 1 }] })).rejects.toMatchObject({
+      code: "INVALID_SYMBOL",
+      hint: 'Did you mean "FPT"?',
+    });
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("saves to and loads from the client storage", async () => {
+    const vn = client();
+    expect(await vn.portfolio.load()).toEqual({ positions: [] });
+    const input = { positions: [{ symbol: "FPT", quantity: 100, cost: 120000 }], cash: 5000000 };
+    await vn.portfolio.save(input);
+    expect(await vn.portfolio.load()).toEqual(input);
+    await expect(vn.portfolio.save({ positions: [{ symbol: "FPT", quantity: 0, cost: 1 }] })).rejects.toMatchObject({ code: "INVALID_PARAMETER" });
+  });
+
+  it("refuses a stored portfolio it cannot read", async () => {
+    const storage = memoryStorage();
+    await storage.set("portfolio", "{not json");
+    const vn = createClient({ storage, now: () => NOW, _source: fakeSource() as any, _datasets: { symbols: async () => SYMBOLS as any, holidays: async () => ({}), ratios: async () => null } });
+    await expect(vn.portfolio.load()).rejects.toMatchObject({ code: "PARSE_ERROR" });
+  });
+});
