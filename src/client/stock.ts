@@ -8,6 +8,7 @@ import { createCompany, financials, Company, FinancialStatement, StatementKind }
 import { buildContext, contextPrompt, AIContext } from "./context";
 import { symbolForeignFlow, symbolSeries, ForeignFlow } from "./market";
 import { daysFor } from "../data/foreign";
+import { watchWhenReady, TickListener, WatchOptions } from "./watch";
 import { patternReport, PatternReport } from "../indicators/report";
 import { marketHealth, MarketHealth, MarketHealthOptions } from "../indicators/oneil";
 import type { ClientContext } from "./index";
@@ -225,6 +226,17 @@ export class StockHandle extends BaseHandle {
     await this.ensureKnown();
     if (range === undefined) return symbolForeignFlow(this.ctx.source, this.symbol, { now: this.ctx.now() });
     return symbolSeries(await daysFor(this.ctx.foreign, range, this.ctx.now()), this.symbol);
+  }
+
+  /**
+   * Live ticks for this stock, money in dong. Returns a function that stops watching. The symbol
+   * is checked first; an unknown one goes to onError and nothing is watched.
+   * @example
+   * const stop = vn.stock('FPT').watch((t) => console.log(t.price, t.changePct))
+   * stop()
+   */
+  watch(cb: TickListener, options: WatchOptions = {}): () => void {
+    return watchWhenReady(this.ctx.watch, this.ensureKnown(), [this.symbol], cb, options);
   }
 }
 

@@ -27,6 +27,8 @@ import {
   MarketForeignDay,
 } from "./market";
 import { createForeignHistory, daysFor, ForeignHistory } from "../data/foreign";
+import { RealtimeClient } from "../realtime";
+import { createWatchHub, watchWhenReady, RealtimeLike, TickListener, WatchHub, WatchOptions } from "./watch";
 import { screen, statisticsFetcher, isPrebuiltField, ScreenOptions, ScreenRow } from "./screen";
 import { gold, fx, GoldSource } from "./commodity";
 import { news, NewsOptions } from "./news";
@@ -49,6 +51,7 @@ export interface ClientOptions {
   /** @internal */ now?: () => number;
   /** @internal */ _source?: ClientSource;
   /** @internal */ _datasets?: Datasets;
+  /** @internal */ _realtime?: () => RealtimeLike;
 }
 
 /** What the client needs from a data source; VciAdapter provides all of it. */
@@ -65,6 +68,7 @@ export interface ClientContext {
   source: ClientSource;
   now: () => number;
   foreign: ForeignHistory;
+  watch: WatchHub;
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -97,6 +101,11 @@ export function createClient(options: ClientOptions = {}) {
     source,
     now,
     foreign: createForeignHistory({ transport, storage, now }),
+    watch: createWatchHub({
+      now,
+      fetchQuotes: (symbols) => source.fetchQuotes(symbols),
+      realtime: options._realtime || (() => new RealtimeClient()),
+    }),
   };
   const fetchStatistics = source.fetchStatistics ? source.fetchStatistics.bind(source) : statisticsFetcher(transport);
   if (options.preload) {
@@ -238,6 +247,19 @@ export function createClient(options: ClientOptions = {}) {
         : (await source.fetchSymbolsByGroup(normalizeUniverse(input.group || input.exchange || "VN30"))).map((s) => s.symbol);
       if (symbols.length === 0) return [];
       return source.fetchQuotes(symbols);
+    },
+
+    /**
+     * Live ticks for several stocks, money in dong, over the client's one realtime connection.
+     * Returns a function that stops watching. Symbols are checked first; an unknown one goes to
+     * onError and nothing is watched. Pass { mode: 'poll' } where a WebSocket cannot stay open.
+     * @example
+     * const stop = vn.watch(['FPT', 'VCB'], (t) => console.log(t.symbol, t.price, t.changePct))
+     * stop()
+     */
+    watch(symbols: string[], cb: TickListener, options: WatchOptions = {}): () => void {
+      const list = Array.isArray(symbols) ? symbols.map((s) => s.toUpperCase()) : symbols;
+      return watchWhenReady(ctx.watch, checkSymbols(list), list, cb, options);
     },
 
     market: marketApi,

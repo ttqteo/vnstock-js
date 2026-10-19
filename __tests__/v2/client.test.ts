@@ -1,4 +1,5 @@
-import { createClient } from "../../src/client";
+import { createClient, ClientOptions } from "../../src/client";
+import { fakeRealtime, realtimeQuote } from "./fake-realtime";
 import { memoryStorage } from "../../src/storage";
 import { InvalidParameterError } from "../../src/errors";
 import { Bar, Quote } from "../../src/types";
@@ -95,15 +96,18 @@ function fakeSource(bars: (symbol: string, p: any) => Bar[] = () => [day("2026-1
   return source;
 }
 
-function client(src = fakeSource(), transport?: any) {
+function client(src = fakeSource(), transport?: any, extra: Partial<ClientOptions> = {}) {
   return createClient({
     storage: memoryStorage(),
     now: () => NOW,
     fetch: transport,
     _source: src as any,
     _datasets: { symbols: async () => SYMBOLS as any, holidays: async () => ({ "2026": ["2026-09-02"] }), ratios: async () => null },
+    ...extra,
   });
 }
+
+const flush = () => new Promise((r) => setImmediate(r));
 
 describe("stock handle", () => {
   it("creates handles synchronously without network", () => {
@@ -350,5 +354,44 @@ describe("portfolio", () => {
     await storage.set("portfolio", "{not json");
     const vn = createClient({ storage, now: () => NOW, _source: fakeSource() as any, _datasets: { symbols: async () => SYMBOLS as any, holidays: async () => ({}), ratios: async () => null } });
     await expect(vn.portfolio.load()).rejects.toMatchObject({ code: "PARSE_ERROR" });
+  });
+});
+
+describe("watch", () => {
+  it("stock and client watchers share one stream after the symbol check", async () => {
+    const rt = fakeRealtime();
+    const vn = client(fakeSource(), undefined, { _realtime: () => rt });
+    const seen: string[] = [];
+    const stop1 = vn.stock("FPT").watch((t) => seen.push(t.symbol));
+    const stop2 = vn.watch(["vcb"], (t) => seen.push(t.symbol));
+    expect(rt.calls).toEqual([]);
+    await flush();
+    expect(rt.calls[0]).toEqual(["connect"]);
+    expect(rt.calls.slice(1).map(String).sort()).toEqual(["sub,FPT", "sub,VCB"]);
+    rt.emit("quote", realtimeQuote("VCB", 59300));
+    expect(seen).toEqual(["VCB"]);
+    stop1();
+    stop2();
+    expect(rt.calls[rt.calls.length - 1]).toEqual(["disconnect"]);
+  });
+
+  it("reports unknown symbols to onError and never connects", async () => {
+    const rt = fakeRealtime();
+    const vn = client(fakeSource(), undefined, { _realtime: () => rt });
+    const errs: any[] = [];
+    vn.watch(["FPT", "FTP"], () => undefined, { onError: (e) => errs.push(e) });
+    vn.stock("VCBB").watch(() => undefined, { onError: (e) => errs.push(e) });
+    await flush();
+    expect(errs.map((e) => e.code)).toEqual(["INVALID_SYMBOL", "INVALID_SYMBOL"]);
+    expect(errs.find((e) => e.message.includes("FTP")).hint).toBe('Did you mean "FPT"?');
+    expect(rt.calls).toEqual([]);
+  });
+
+  it("polls the price board through the source in poll mode", async () => {
+    const ticks: number[] = [];
+    const stop = client().watch(["FPT"], (t) => ticks.push(t.price), { mode: "poll" });
+    await flush();
+    stop();
+    expect(ticks).toEqual([127000]);
   });
 });
