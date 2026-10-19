@@ -57,6 +57,16 @@ function round3(n: number): number {
   return Math.round(n * 1000) / 1000;
 }
 
+/**
+ * Change from `from` to `to` in percent, rounded to 3 decimals; the return measure of both
+ * backtest trades and similar() matches.
+ * @example
+ * pctChange(100, 106.82) // 6.82
+ */
+export function pctChange(from: number, to: number): number {
+  return round3((to / from - 1) * 100);
+}
+
 /** Throws InvalidParameterError for a target or stop that is not a percent, or a bad holding period. */
 export function checkBacktest(options: BacktestOptions): void {
   const o = options || ({} as BacktestOptions);
@@ -116,7 +126,7 @@ export function runBacktest(symbol: string, bars: Bar[], signal: Signal, options
       exitTime: bars[k].time,
       exit: round3(exit),
       outcome,
-      ret: round3((exit / entry - 1) * 100),
+      ret: pctChange(entry, exit),
       held: k - i,
     });
     busyUntil = k;
