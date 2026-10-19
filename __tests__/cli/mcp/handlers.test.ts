@@ -35,6 +35,20 @@ function fakeClient() {
     prompt: jest.fn(async () => "=== VCB · 2026-07-30 ==="),
     foreign: jest.fn(async () => ({ symbol: "VCB", date: "2026-07-30", netValue: -12.5e9, unit: "VND" })),
     financials: jest.fn(async (kind: string, o: any) => ({ symbol: "VCB", kind, period: o.period, unit: "VND", rows: [] })),
+    patterns: jest.fn(async () => ({
+      zones: [{ low: 58000, high: 58500, kind: "support", touches: 3, lastTouch: "2026-07-20" }],
+      extreme: null,
+      candles: [{ time: "2026-07-30", pattern: "hammer", bias: "bullish" }],
+      turtle: { time: "2026-07-28", action: "buy", price: 59300, stop: 57100, reason: "20-session high" },
+      breakouts: [],
+    })),
+    similar: jest.fn(async (o: any) => ({
+      symbol: "VCB",
+      asOf: "2026-07-30",
+      fingerprint: {},
+      matches: [{ time: "2025-03-04", similarity: 0.97, close: 61000, ret5: 2.1, ret20: 4.5, ret60: null }].slice(0, o.top),
+      summary: { ret5: { count: 1, avg: 2.1, winRate: 1 }, ret20: { count: 1, avg: 4.5, winRate: 1 }, ret60: { count: 0, avg: null, winRate: null } },
+    })),
   };
   const market: any = jest.fn();
   market.breadth = jest.fn(async (o: any) => ({
@@ -63,7 +77,23 @@ function fakeClient() {
     regime: "trending_up",
     liquidity: { value: 21e12, signal: "normal" },
   }));
+  const stats = { trades: 2, wins: 1, winRate: 0.5, avgRet: 1.5, medianRet: 1.5, best: 7, worst: -4, tp: 1, sl: 1, timeout: 0, avgHeld: 4 };
+  const portfolio: any = jest.fn(async (input: any) => ({
+    date: "2026-07-30",
+    positions: input.positions.map((p: any) => ({ ...p, price: 59300, value: p.quantity * 59300, pnl: 0, pnlPct: 0, weight: 1, industry: "Ngân hàng" })),
+    byBroker: {},
+    byIndustry: {},
+    totals: { value: 5930000, cost: 5800000, pnl: 130000, pnlPct: 2.241, cash: 0, nav: 5930000 },
+    unit: "VND",
+  }));
+  portfolio.load = jest.fn(async () => ({ positions: [{ symbol: "VCB", quantity: 100, cost: 58000 }] }));
+  portfolio.save = jest.fn(async () => undefined);
   const client: any = {
+    portfolio,
+    backtest: jest.fn(async () => ({
+      trades: [{ symbol: "VCB", signalTime: "2026-07-01", outcome: "tp", ret: 7 }],
+      stats: { all: stats, byTag: {} },
+    })),
     prices: jest.fn(async (symbols: string[]) => symbols.filter((s) => s !== "XYZ").map((s) => quote(s))),
     stock: jest.fn(() => handle),
     search: jest.fn(async () => [{ symbol: "VNM", companyName: "Vinamilk" }]),
@@ -289,3 +319,61 @@ describe("MCP handlers: watchlist", () => {
     expect((await handlers.watchlist({ action: "rename", name: "x" })).isError).toBe(true);
   });
 });
+
+describe("MCP handlers: v2 tools", () => {
+  it("find_patterns summarises zones, candles and the Turtle state", async () => {
+    const { handlers, handle } = fakeClient();
+    expect((await handlers.find_patterns({})).isError).toBe(true);
+    const res = await handlers.find_patterns({ symbol: "vcb", recent: 5 });
+    expect(handle.patterns).toHaveBeenCalledWith({ recent: 5 });
+    expect(text(res)).toContain("hỗ trợ 58k-58.5k");
+    expect(text(res)).toContain("hammer");
+    expect(text(res)).toContain("Turtle: buy");
+  });
+
+  it("get_foreign_history reads a symbol or the market over a range", async () => {
+    const { handlers, handle, market } = fakeClient();
+    handle.foreign.mockResolvedValueOnce([
+      { symbol: "VCB", date: "2026-07-29", netValue: 5e9 },
+      { symbol: "VCB", date: "2026-07-30", netValue: -2e9 },
+    ] as any);
+    const one = await handlers.get_foreign_history({ symbol: "VCB", range: "1mo" });
+    expect(handle.foreign).toHaveBeenLastCalledWith("1mo");
+    expect(text(one)).toContain("2 phiên");
+    expect(text(one)).toContain("3 tỷ");
+    market.foreign.mockResolvedValueOnce([] as any);
+    const all = await handlers.get_foreign_history({ exchange: "hsx" });
+    expect(market.foreign).toHaveBeenLastCalledWith({ range: "1mo", exchange: "HOSE" });
+    expect(text(all)).toContain("chưa có phiên nào");
+    expect((await handlers.get_foreign_history({ range: "6m" })).isError).toBe(true);
+  });
+
+  it("portfolio_summary values the given or the saved holdings and can save them", async () => {
+    const { handlers, client } = fakeClient();
+    expect(text(await handlers.portfolio_summary({}))).toContain("NAV 5.9 triệu");
+    expect(client.portfolio.load).toHaveBeenCalled();
+    const positions = [{ symbol: "VCB", quantity: 100, cost: 58000 }];
+    await handlers.portfolio_summary({ positions, cash: 1000000, save: true });
+    expect(client.portfolio.save).toHaveBeenCalledWith({ positions, cash: 1000000 });
+    client.portfolio.load.mockResolvedValueOnce({ positions: [] });
+    expect(text(await handlers.portfolio_summary({}))).toContain("portfolio.json");
+  });
+
+  it("backtest_signal takes a preset over one or more symbols", async () => {
+    const { handlers, client } = fakeClient();
+    expect((await handlers.backtest_signal({ symbols: ["VCB"], preset: "macd", tp: 7, sl: 4, hold: 10 })).isError).toBe(true);
+    const res = await handlers.backtest_signal({ symbol: "vcb", preset: "breakout", tp: 7, sl: 4, hold: 10, range: "5y" });
+    expect(client.backtest).toHaveBeenCalledWith(["VCB"], "breakout", { tp: 7, sl: 4, hold: 10, range: "5y" });
+    expect(text(res)).toContain("2 lệnh");
+    expect(text(res)).toContain("thắng 50%");
+  });
+
+  it("find_similar_setups reports matches and forward returns", async () => {
+    const { handlers, handle } = fakeClient();
+    const res = await handlers.find_similar_setups({ symbol: "VCB", top: 3 });
+    expect(handle.similar).toHaveBeenCalledWith({ top: 3 });
+    expect(text(res)).toContain("2025-03-04");
+    expect(text(res)).toContain("20 phiên sau: TB +4.5%");
+  });
+});
+

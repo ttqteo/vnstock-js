@@ -21,6 +21,9 @@ const REPORTS: Record<string, StatementKind> = {
   ratios: "ratios",
 };
 
+const RANGES = ["1d", "5d", "1mo", "3mo", "6mo", "ytd", "1y", "2y", "5y", "max"];
+const PRESETS = ["breakout", "oversold_bounce", "ema_cross"];
+
 const LEGACY_OPERATORS: Record<string, keyof WhereClause> = { "<": "lt", "<=": "lte", ">": "gt", ">=": "gte", "=": "eq" };
 
 function symbolArg(args: any): string {
@@ -34,6 +37,19 @@ function parseExchange(raw: any): ExchangeArg | null {
   var up = String(raw).toUpperCase().trim();
   if (up === "HSX") up = "HOSE";
   return EXCHANGE_ARGS.indexOf(up as ExchangeArg) === -1 ? null : (up as ExchangeArg);
+}
+
+function num(v: any, fallback: number): number {
+  return typeof v === "number" && isFinite(v) ? v : fallback;
+}
+
+/** Percent with a sign, one decimal; "n/a" when unknown. */
+function pct(n: number | null): string {
+  return n === null ? "n/a" : (n > 0 ? "+" : "") + n.toFixed(1) + "%";
+}
+
+function signed(dong: number): string {
+  return (dong >= 0 ? "+" : "") + money(dong);
 }
 
 function message(e: any): string {
@@ -428,6 +444,112 @@ export function createHandlers(client: Client, options: { watchlist?: Watchlist 
     }
   }
 
+  async function handleFindPatterns(args: any): Promise<McpToolResponse> {
+    const symbol = symbolArg(args);
+    if (!symbol) return errorResponse("Thiếu tham số 'symbol'.");
+    try {
+      const r = await client.stock(symbol).patterns({ recent: typeof args.recent === "number" ? args.recent : 10 });
+      const zones = r.zones
+        .slice(0, 5)
+        .map((z) => (z.kind === "support" ? "hỗ trợ " : "kháng cự ") + price(z.low) + "-" + price(z.high) + " (" + z.touches + " lần chạm)");
+      const lines = [
+        symbol + ": pattern trên nến ngày 1 năm",
+        "Vùng giá: " + (zones.length ? zones.join("; ") : "không có"),
+        "Vùng cực trị phiên cuối: " + (r.extreme === "bottom" ? "đáy" : r.extreme === "top" ? "đỉnh" : "không"),
+        "Mẫu nến gần đây: " + (r.candles.length ? r.candles.map((c) => c.pattern + " (" + c.time + ")").join(", ") : "không có"),
+        "Turtle: " + (r.turtle ? r.turtle.action + " " + r.turtle.time + ", dừng lỗ " + price(r.turtle.stop) : "chưa có tín hiệu"),
+        "Breakout có khối lượng: " + (r.breakouts.length ? r.breakouts.map((b) => b.direction + " " + b.time).join(", ") : "không có"),
+      ];
+      return textResponse(lines.join("\n"), r);
+    } catch (e: any) {
+      return errorResponse(`Lỗi khi tìm pattern ${symbol}: ${message(e)}`);
+    }
+  }
+
+  async function handleGetForeignHistory(args: any): Promise<McpToolResponse> {
+    const range = args.range ? String(args.range) : "1mo";
+    if (RANGES.indexOf(range) === -1) return errorResponse("Range không hợp lệ. Chọn: " + RANGES.join(", ") + ".");
+    const symbol = symbolArg(args);
+    const empty = "chưa có phiên nào được ghi. Dữ liệu khối ngoại chỉ có từ ngày bắt đầu ghi (năm 2026).";
+    try {
+      if (symbol) {
+        const days = await client.stock(symbol).foreign(range as any);
+        const net = days.reduce((sum, d) => sum + d.netValue, 0);
+        return textResponse(days.length ? `${symbol} ${range}: ${days.length} phiên, ròng cộng dồn ${signed(net)}` : `${symbol} ${range}: ${empty}`, days);
+      }
+      const exchange = parseExchange(args.exchange);
+      if (!exchange) return errorResponse("Sàn không hợp lệ. Chọn: HOSE, HNX, UPCOM, ALL.");
+      const days = await client.market.foreign({ range: range as any, exchange });
+      const net = days.reduce((sum, d) => sum + d.netValue, 0);
+      return textResponse(days.length ? `${exchange} ${range}: ${days.length} phiên, ròng cộng dồn ${signed(net)}` : `${exchange} ${range}: ${empty}`, days);
+    } catch (e: any) {
+      return errorResponse(`Lỗi khi lấy lịch sử khối ngoại: ${message(e)}`);
+    }
+  }
+
+  async function handlePortfolioSummary(args: any): Promise<McpToolResponse> {
+    try {
+      const given = Array.isArray(args.positions);
+      const input = given ? { positions: args.positions, cash: args.cash } : await client.portfolio.load();
+      if (given && args.save === true) await client.portfolio.save(input);
+      if (input.positions.length === 0) {
+        return textResponse("Chưa có danh mục. Truyền 'positions', hoặc lưu bằng save: true vào ~/.vnstock-js/portfolio.json.", input);
+      }
+      const p = await client.portfolio(input);
+      const t = p.totals;
+      const lines = [
+        `Danh mục ngày ${p.date}: NAV ${money(t.nav)}, cổ phiếu ${money(t.value)}, tiền mặt ${money(t.cash)}`,
+        `Lãi/lỗ ${signed(t.pnl)} (${pct(t.pnlPct)})`,
+        ...p.positions.map((x) => `${x.symbol} ${x.quantity} cp × ${price(x.price)} = ${money(x.value)} (${pct(x.pnlPct)})`),
+      ];
+      return textResponse(lines.join("\n"), p);
+    } catch (e: any) {
+      return errorResponse(`Lỗi khi tính danh mục: ${message(e)}`);
+    }
+  }
+
+  async function handleBacktestSignal(args: any): Promise<McpToolResponse> {
+    const raw: any[] = Array.isArray(args.symbols) ? args.symbols : args.symbol ? [args.symbol] : [];
+    const symbols = raw.map((s) => String(s).toUpperCase().trim());
+    if (symbols.length === 0) return errorResponse("Thiếu tham số 'symbols' hoặc 'symbol'.");
+    const preset = String(args.preset || "");
+    if (PRESETS.indexOf(preset) === -1) return errorResponse("Preset không hợp lệ. Chọn: " + PRESETS.join(", ") + ".");
+    const opts: any = { tp: num(args.tp, 7), sl: num(args.sl, 4), hold: num(args.hold, 10), range: args.range ? String(args.range) : undefined };
+    if (args.overlap === true) opts.overlap = true;
+    try {
+      const r = await client.backtest(symbols, preset as any, opts);
+      const s = r.stats.all;
+      const summary =
+        `${preset} trên ${symbols.join(", ")}: ${s.trades} lệnh, thắng ${s.winRate === null ? "n/a" : Math.round(s.winRate * 100) + "%"}, ` +
+        `lợi nhuận TB ${pct(s.avgRet)}, trung vị ${pct(s.medianRet)}, TP/SL/hết hạn ${s.tp}/${s.sl}/${s.timeout}. ` +
+        "Không tính phí, trượt giá; kết quả quá khứ không bảo đảm tương lai.";
+      return textResponse(summary, { stats: r.stats, trades: r.trades.slice(-50) });
+    } catch (e: any) {
+      return errorResponse(`Lỗi khi backtest: ${message(e)}`);
+    }
+  }
+
+  async function handleFindSimilarSetups(args: any): Promise<McpToolResponse> {
+    const symbol = symbolArg(args);
+    if (!symbol) return errorResponse("Thiếu tham số 'symbol'.");
+    try {
+      const r = await client.stock(symbol).similar({ top: typeof args.top === "number" ? args.top : 10 });
+      const horizons: ("ret5" | "ret20" | "ret60")[] = ["ret5", "ret20", "ret60"];
+      const lines = [
+        `${symbol} ngày ${r.asOf}: ${r.matches.length} phiên có trạng thái giống (thử nghiệm)`,
+        ...r.matches.map((m) => `${m.time} (giống ${m.similarity}): 5/20/60 phiên sau ${pct(m.ret5)} / ${pct(m.ret20)} / ${pct(m.ret60)}`),
+        ...horizons.map((k) => {
+          const f = r.summary[k];
+          return `${k.substring(3)} phiên sau: TB ${pct(f.avg)}, tăng ${f.winRate === null ? "n/a" : Math.round(f.winRate * 100) + "%"} (${f.count} phiên)`;
+        }),
+        "Trạng thái giống không có nghĩa là kết quả giống.",
+      ];
+      return textResponse(lines.join("\n"), r);
+    } catch (e: any) {
+      return errorResponse(`Lỗi khi tìm phiên tương tự ${symbol}: ${message(e)}`);
+    }
+  }
+
   return {
     get_quote: handleGetQuote,
     get_history: handleGetHistory,
@@ -451,5 +573,10 @@ export function createHandlers(client: Client, options: { watchlist?: Watchlist 
     get_gold_price: handleGetGoldPrice,
     get_exchange_rate: handleGetExchangeRate,
     watchlist: handleWatchlist,
+    find_patterns: handleFindPatterns,
+    get_foreign_history: handleGetForeignHistory,
+    portfolio_summary: handlePortfolioSummary,
+    backtest_signal: handleBacktestSignal,
+    find_similar_setups: handleFindSimilarSetups,
   };
 }

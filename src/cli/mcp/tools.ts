@@ -377,4 +377,97 @@ export const tools: ToolSchema[] = [
       required: ["action"],
     },
   },
+  {
+    name: "find_patterns",
+    description:
+      "Pattern kỹ thuật trên nến ngày 1 năm của một mã: vùng hỗ trợ/kháng cự, vùng quá mua/quá bán, mẫu nến gần đây, tín hiệu Turtle, breakout có khối lượng. " +
+      "Dùng khi user hỏi 'FPT có vùng hỗ trợ nào', 'VCB có tín hiệu gì không'. " +
+      "EN: Support/resistance zones, extremes, candle patterns, Turtle state and breakouts of one stock.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        symbol: { type: "string", description: "Mã cổ phiếu, ví dụ FPT" },
+        recent: { type: "number", description: "Số phiên gần nhất để lọc mẫu nến và breakout (mặc định 10)" },
+      },
+      required: ["symbol"],
+    },
+  },
+  {
+    name: "get_foreign_history",
+    description:
+      "Lịch sử mua bán ròng của khối ngoại theo từng phiên, tính bằng đồng, cho một mã hoặc cả sàn. Dữ liệu chỉ có từ khi bắt đầu ghi (năm 2026). " +
+      "Dùng khi user hỏi 'khối ngoại bán ròng FPT bao nhiêu tháng này'. " +
+      "EN: Recorded per-session foreign net flow for a symbol or an exchange, in dong.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        symbol: { type: "string", description: "Mã cổ phiếu. Bỏ trống là cả sàn" },
+        exchange: { type: "string", description: "HOSE (mặc định), HNX, UPCOM, ALL; dùng khi không có symbol" },
+        range: { type: "string", description: "1d, 5d, 1mo (mặc định), 3mo, 6mo, ytd, 1y, 2y, 5y, max" },
+      },
+    },
+  },
+  {
+    name: "portfolio_summary",
+    description:
+      "Định giá danh mục theo giá hiện tại: từng vị thế, theo môi giới, theo ngành, tổng NAV và lãi lỗ, tính bằng đồng. " +
+      "Không truyền positions thì đọc danh mục đã lưu ở ~/.vnstock-js/portfolio.json. cost là giá vốn mỗi cổ phiếu bằng đồng (120000, không phải 120). " +
+      "EN: Value holdings at live prices; reads the saved portfolio when no positions are given.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        positions: {
+          type: "array",
+          description: "Vị thế: { symbol, quantity, cost, broker? }",
+          items: {
+            type: "object",
+            properties: {
+              symbol: { type: "string" },
+              quantity: { type: "number" },
+              cost: { type: "number", description: "Giá vốn mỗi cổ phiếu, đồng" },
+              broker: { type: "string" },
+            },
+            required: ["symbol", "quantity", "cost"],
+          },
+        },
+        cash: { description: "Tiền mặt bằng đồng: một số, hoặc { broker: số }" },
+        save: { type: "boolean", description: "Lưu positions và cash vào ~/.vnstock-js/portfolio.json" },
+      },
+    },
+  },
+  {
+    name: "backtest_signal",
+    description:
+      "Backtest kiểu event study một tín hiệu có sẵn trên nến ngày: vào lệnh giá mở cửa phiên sau, thoát khi chạm chốt lời, cắt lỗ hoặc hết số phiên giữ. " +
+      "Preset: breakout (đóng cửa vượt đỉnh 20 phiên), oversold_bounce (RSI 14 cắt lên 30), ema_cross (EMA20 cắt lên EMA50). tp, sl tính bằng phần trăm. " +
+      "EN: Event-study backtest of a preset signal over one or more symbols; tp/sl/ret in percent.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        symbols: { type: "array", items: { type: "string" }, description: "Danh sách mã, ví dụ [FPT, VCB]" },
+        symbol: { type: "string", description: "Một mã, thay cho symbols" },
+        preset: { type: "string", description: "breakout, oversold_bounce, ema_cross" },
+        tp: { type: "number", description: "Chốt lời, phần trăm (mặc định 7)" },
+        sl: { type: "number", description: "Cắt lỗ, phần trăm (mặc định 4)" },
+        hold: { type: "number", description: "Số phiên giữ tối đa (mặc định 10)" },
+        range: { type: "string", description: "Khoảng dữ liệu: 1y, 2y (mặc định), 5y, max" },
+        overlap: { type: "boolean", description: "Đếm cả tín hiệu khi lệnh trước của cùng mã còn mở" },
+      },
+      required: ["preset"],
+    },
+  },
+  {
+    name: "find_similar_setups",
+    description:
+      "Tìm các phiên trong 5 năm của một mã có trạng thái kỹ thuật giống phiên gần nhất (RSI, MACD, khối lượng, độ dốc EMA, khoảng cách tới đỉnh 52 tuần) và giá thay đổi bao nhiêu sau 5, 20, 60 phiên. Thử nghiệm. " +
+      "EN: Past sessions with a similar technical setup and the percent change afterwards; experimental.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        symbol: { type: "string", description: "Mã cổ phiếu, ví dụ FPT" },
+        top: { type: "number", description: "Số phiên trả về, 1 đến 50 (mặc định 10)" },
+      },
+      required: ["symbol"],
+    },
+  },
 ];
