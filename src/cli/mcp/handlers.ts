@@ -408,11 +408,11 @@ export function createHandlers(client: Client, options: { watchlist?: Watchlist 
       switch (action) {
         case "list_all": {
           var all = await watchlist.listAll();
-          return textResponse(`${all.length} danh sách theo dõi`, all);
+          return textResponse(`${all.length} danh sách theo dõi` + (all.length ? ": " + all.join(", ") : ""), all);
         }
         case "list": {
           var items = await watchlist.list(name);
-          return textResponse(`${name}: ${items.length} mã`, items);
+          return textResponse(`${name}: ${items.length} mã` + (items.length ? ": " + items.join(", ") : ""), items);
         }
         case "create":
           await watchlist.create(name);

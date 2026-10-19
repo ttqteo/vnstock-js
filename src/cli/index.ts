@@ -7,6 +7,8 @@ import { handleSearch } from "./commands/search";
 import { handleSymbols } from "./commands/symbols";
 import { handleMarket } from "./commands/market";
 import { handleForeign } from "./commands/foreign";
+import { runTool, parseWhere, QUOTE_COLUMNS, GOLD_COLUMNS, Column } from "./commands/tool";
+import { createHandlers } from "./mcp/handlers";
 import { injectDefaultCommand } from "./argv";
 import { checkForUpdate, printUpdateBanner } from "./update-check";
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -45,6 +47,22 @@ function resolveOutputOpts(flags: GlobalFlags): {
 
 // One client for every command; datasets are cached under ~/.vnstock-js between runs.
 var client = createClient({ storage: fileStorage() });
+// The CLI prints what the MCP tools return, so the two never format differently.
+var toolHandlers = createHandlers(client);
+
+function intArg(v: string): number {
+  return parseInt(v, 10);
+}
+
+function numArg(v: string): number {
+  return parseFloat(v);
+}
+
+function tool(name: string, args: Record<string, unknown>, flags: GlobalFlags, columns?: Column[]): Promise<void> {
+  return runCommand(function () {
+    return runTool(toolHandlers, name, args, { json: Boolean(flags.json), columns: columns });
+  }, flags);
+}
 
 async function maybePrintUpdateBanner(flags: GlobalFlags): Promise<void> {
   if (flags.quiet) return;
@@ -244,6 +262,112 @@ function buildProgram(): Command {
           quiet: out.quiet,
           verbose: out.verbose,
         });
+      }, options);
+    });
+
+  program
+    .command("patterns")
+    .description("Support/resistance zones, candle patterns, Turtle state and breakouts on a year of daily bars")
+    .argument("<symbol>")
+    .option("--recent <n>", "sessions to look back for candles and breakouts (default 10)", intArg)
+    .option("--json", "output JSON")
+    .option("--quiet", "suppress non-error logs")
+    .action(function (symbol: string, options: any) {
+      return tool("find_patterns", { symbol: symbol, recent: options.recent }, options);
+    });
+
+  program
+    .command("similar")
+    .description("Past sessions with a setup like today's and the change 5, 20, 60 sessions later (experimental)")
+    .argument("<symbol>")
+    .option("--top <n>", "matches to show (default 10)", intArg)
+    .option("--json", "output JSON")
+    .option("--quiet", "suppress non-error logs")
+    .action(function (symbol: string, options: any) {
+      return tool("find_similar_setups", { symbol: symbol, top: options.top }, options);
+    });
+
+  program
+    .command("backtest")
+    .description("Event-study backtest of a preset signal: breakout, oversold_bounce, ema_cross")
+    .argument("<symbols...>")
+    .requiredOption("--preset <name>", "breakout, oversold_bounce or ema_cross")
+    .option("--tp <percent>", "take-profit in percent (default 7)", numArg)
+    .option("--sl <percent>", "stop-loss in percent (default 4)", numArg)
+    .option("--hold <n>", "sessions held at most (default 10)", intArg)
+    .option("--range <range>", "1y, 2y (default), 5y, max")
+    .option("--overlap", "count signals while a trade in the same symbol is open")
+    .option("--json", "output JSON")
+    .option("--quiet", "suppress non-error logs")
+    .action(function (symbols: string[], options: any) {
+      return tool(
+        "backtest_signal",
+        { symbols: symbols, preset: options.preset, tp: options.tp, sl: options.sl, hold: options.hold, range: options.range, overlap: Boolean(options.overlap) },
+        options
+      );
+    });
+
+  program
+    .command("gold")
+    .description("Domestic gold prices in dong per luong")
+    .option("--source <name>", "auto (default), btmc, giavangnet")
+    .option("--json", "output JSON")
+    .option("--quiet", "suppress non-error logs")
+    .action(function (options: any) {
+      return tool("get_gold_price", { source: options.source }, options, GOLD_COLUMNS);
+    });
+
+  program
+    .command("compare")
+    .description("Quotes of 2 to 10 symbols side by side")
+    .argument("<symbols...>")
+    .option("--json", "output JSON")
+    .option("--quiet", "suppress non-error logs")
+    .action(function (symbols: string[], options: any) {
+      return tool("compare_symbols", { symbols: symbols }, options, QUOTE_COLUMNS);
+    });
+
+  program
+    .command("watchlist")
+    .description("Watchlists in ~/.vnstock-js/watchlist.json: list_all, list, create, delete, add, remove, quote")
+    .argument("[action]", "default list_all")
+    .argument("[name]")
+    .argument("[symbols...]")
+    .option("--json", "output JSON")
+    .option("--quiet", "suppress non-error logs")
+    .action(function (action: string | undefined, name: string | undefined, symbols: string[], options: any) {
+      var act = action || "list_all";
+      return tool("watchlist", { action: act, name: name, symbols: symbols }, options, act === "quote" ? QUOTE_COLUMNS : undefined);
+    });
+
+  program
+    .command("screen")
+    .description('Screen a group or exchange, e.g. --group VN30 --where "pe<15,roe>0.15" --sort -roe')
+    .option("--group <group>", "VN30, HNX30, ...")
+    .option("--exchange <ex>", "HOSE, HNX, UPCOM")
+    .option("--where <conditions>", "comma-separated: field<value, field>=value, ...")
+    .option("--sort <field>", "field to sort by, - for descending")
+    .option("--limit <n>", "rows (default 20)", intArg)
+    .option("--json", "output JSON")
+    .option("--quiet", "suppress non-error logs")
+    .action(function (options: any) {
+      return runCommand(function () {
+        var filters = parseWhere(options.where || "");
+        var fields = ["symbol"];
+        filters.forEach(function (f) {
+          if (fields.indexOf(f.field) === -1) fields.push(f.field);
+        });
+        var sortField = options.sort ? String(options.sort).replace(/^-/, "") : "";
+        if (sortField && fields.indexOf(sortField) === -1) fields.push(sortField);
+        var columns = fields.map(function (k) {
+          return { key: k, label: k };
+        });
+        return runTool(
+          toolHandlers,
+          "screen_stocks",
+          { group: options.group, exchange: options.exchange, filters: filters, sort: options.sort, limit: options.limit },
+          { json: Boolean(options.json), columns: columns }
+        );
       }, options);
     });
 

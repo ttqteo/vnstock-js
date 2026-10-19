@@ -306,6 +306,8 @@ describe("MCP handlers: watchlist", () => {
     const { handlers, watchlist, client } = fakeClient();
     await handlers.watchlist({ action: "add", name: "bank", symbols: ["vcb", "acb"] });
     expect(watchlist.add).toHaveBeenCalledWith("bank", ["VCB", "ACB"]);
+    expect(text(await handlers.watchlist({ action: "list_all" }))).toContain("1 danh sách theo dõi: bank");
+    expect(text(await handlers.watchlist({ action: "list", name: "bank" }))).toContain("bank: 2 mã: VCB, ACB");
     await handlers.watchlist({ action: "remove", name: "bank", symbols: ["ACB"] });
     expect(watchlist.remove).toHaveBeenCalledTimes(1);
     await handlers.watchlist({ action: "quote", name: "bank" });
