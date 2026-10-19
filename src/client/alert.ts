@@ -2,6 +2,9 @@ import { Bar } from "../types";
 import { InvalidParameterError } from "../errors";
 import { ictToday } from "../shared/time";
 import { Tick, WatchHub, WatchOptions, watchWhenReady, asError, warn } from "./watch";
+import { breakoutLevel } from "../compute/signals";
+
+export { breakoutLevel };
 
 export type AlertRule = "breakout" | ((tick: Tick) => boolean);
 
@@ -28,17 +31,6 @@ export interface AlertEvent {
 }
 
 export type AlertListener = (event: AlertEvent) => void;
-
-/**
- * Highest high of the `lookback` daily bars before `date`, or null when fewer exist.
- * @example
- * breakoutLevel(bars, "2026-10-14", 20)
- */
-export function breakoutLevel(bars: Bar[], date: string, lookback: number): number | null {
-  const earlier = bars.filter((b) => b.time.substring(0, 10) < date);
-  if (earlier.length < lookback) return null;
-  return Math.max(...earlier.slice(-lookback).map((b) => b.high));
-}
 
 /** Throws InvalidParameterError for an unknown rule or a lookback outside 2 to 200. */
 export function checkAlert(options: AlertOptions): void {
