@@ -493,7 +493,7 @@ export function createHandlers(client: Client, options: { watchlist?: Watchlist 
       const input = given ? { positions: args.positions, cash: args.cash } : await client.portfolio.load();
       if (given && args.save === true) await client.portfolio.save(input);
       if (input.positions.length === 0) {
-        return textResponse("Chưa có danh mục. Truyền 'positions', hoặc lưu bằng save: true vào ~/.vnstock-js/portfolio.json.", input);
+        return textResponse("Chưa có danh mục trong ~/.vnstock-js/portfolio.json. Truyền 'positions' (save: true để lưu), hoặc dùng vnstock portfolio add <symbol> <quantity> <cost>.", input);
       }
       const p = await client.portfolio(input);
       const t = p.totals;

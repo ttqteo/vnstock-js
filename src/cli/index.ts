@@ -9,6 +9,8 @@ import { handleMarket } from "./commands/market";
 import { handleForeign } from "./commands/foreign";
 import { runTool, parseWhere, QUOTE_COLUMNS, GOLD_COLUMNS, Column } from "./commands/tool";
 import { createHandlers } from "./mcp/handlers";
+import { handlePortfolio } from "./commands/portfolio";
+import { money } from "./format/money";
 import { injectDefaultCommand } from "./argv";
 import { checkForUpdate, printUpdateBanner } from "./update-check";
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -56,6 +58,12 @@ function intArg(v: string): number {
 
 function numArg(v: string): number {
   return parseFloat(v);
+}
+
+/** Screen cells: money in readable units, ratios to 3 decimals. */
+function screenValue(v: any): string {
+  if (typeof v !== "number") return String(v);
+  return Math.abs(v) >= 1e6 ? money(v) : String(Math.round(v * 1000) / 1000);
 }
 
 function tool(name: string, args: Record<string, unknown>, flags: GlobalFlags, columns?: Column[]): Promise<void> {
@@ -360,7 +368,7 @@ function buildProgram(): Command {
         var sortField = options.sort ? String(options.sort).replace(/^-/, "") : "";
         if (sortField && fields.indexOf(sortField) === -1) fields.push(sortField);
         var columns = fields.map(function (k) {
-          return { key: k, label: k };
+          return { key: k, label: k, format: screenValue };
         });
         return runTool(
           toolHandlers,
@@ -368,6 +376,20 @@ function buildProgram(): Command {
           { group: options.group, exchange: options.exchange, filters: filters, sort: options.sort, limit: options.limit },
           { json: Boolean(options.json), columns: columns }
         );
+      }, options);
+    });
+
+  program
+    .command("portfolio")
+    .description("Saved holdings in ~/.vnstock-js/portfolio.json at live prices; add, remove, cash edit them")
+    .argument("[action]", "add <symbol> <quantity> <cost> | remove <symbol> | cash <amount>; none shows the portfolio")
+    .argument("[args...]")
+    .option("--broker <name>", "broker of the position or cash")
+    .option("--json", "output JSON")
+    .option("--quiet", "suppress non-error logs")
+    .action(function (action: string | undefined, args: string[], options: any) {
+      return runCommand(function () {
+        return handlePortfolio(client, toolHandlers, { json: Boolean(options.json), action: action, args: args, broker: options.broker });
       }, options);
     });
 
