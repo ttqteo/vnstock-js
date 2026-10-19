@@ -2,11 +2,11 @@
 
 ## Chưa phát hành (2.0.0)
 
-Bản 2.0.0 làm lại API từ đầu. Mục này ghi phần đã xong của mốc M1 (nền tảng, chỉ báo, client mới, gỡ v1), M2 (danh mục, lịch sử khối ngoại, theo dõi giá) và M3 (cảnh báo, thanh khoản trong phiên). Hướng dẫn nâng cấp chi tiết sẽ nằm trong MIGRATION.md.
+Bản 2.0.0 làm lại API từ đầu. Mục này ghi phần đã xong của mốc M1 (nền tảng, chỉ báo, client mới, gỡ v1), M2 (danh mục, lịch sử khối ngoại, theo dõi giá), M3 (cảnh báo, thanh khoản trong phiên) và M4 (backtest, phiên tương tự). Hướng dẫn nâng cấp chi tiết sẽ nằm trong MIGRATION.md.
 
 ### Thay đổi không tương thích
 
-- **API mới**: `import { vn, createClient } from 'vnstock-js'`. `vn.stock('FPT')` trả về một handle với `price()`, `history()`, `company()`, `financials()`, `foreign()`, `context()`, `prompt()`, `patterns()`, `watch()`, `alert()`. `vn.index('VNINDEX')` có `price()`, `history()`, `context()`, `health()`. Cấp client có `prices`, `watch`, `market`, `portfolio`, `screen`, `search`, `symbols`, `calendar`, `gold`, `fx`, `news`, `topMovers`.
+- **API mới**: `import { vn, createClient } from 'vnstock-js'`. `vn.stock('FPT')` trả về một handle với `price()`, `history()`, `company()`, `financials()`, `foreign()`, `context()`, `prompt()`, `patterns()`, `watch()`, `alert()`, `backtest()`, `similar()`. `vn.index('VNINDEX')` có `price()`, `history()`, `context()`, `health()`. Cấp client có `prices`, `watch`, `market`, `portfolio`, `backtest`, `screen`, `search`, `symbols`, `calendar`, `gold`, `fx`, `news`, `topMovers`.
 - **Gỡ API v1**: default export, class `Vnstock`, `stock`, `commodity`, `market`, `news`, các hàm easy mode (`quickQuote`, `recentHistory`, `compareSymbols`, `topMovers`), `watchlist`, `realtime` và chỉ báo ở entry gốc không còn nữa.
 - **Không còn `init()`**: danh mục mã, lịch nghỉ và tỷ số quý được tải ở lần dùng đầu, qua một `Storage` (mặc định trong bộ nhớ, `fileStorage()` ở `vnstock-js/node`). `NotInitializedError` bị gỡ.
 - **Tiền tính bằng đồng**: giá cổ phiếu, giá trị giao dịch, vốn hóa, dòng tiền khối ngoại và thanh khoản thị trường trước là nghìn đồng hoặc tỷ đồng, nay là đồng. Chỉ số vẫn là điểm. Realtime cũng trả giá bằng đồng.
@@ -19,6 +19,8 @@ Bản 2.0.0 làm lại API từ đầu. Mục này ghi phần đã xong của m�
 
 ### Mới
 
+- **Backtest kiểu event study**: `vn.stock('FPT').backtest(signal, { tp, sl, hold })` và `vn.backtest(symbols, signal, opts)` vào lệnh ở giá mở cửa phiên sau tín hiệu, thoát theo chốt lời, cắt lỗ hoặc hết số phiên giữ. `tp`, `sl`, `ret` tính bằng phần trăm. Tín hiệu là hàm trên các nến tới phiên đang xét, hoặc preset `breakout`, `oversold_bounce`, `ema_cross`. Thống kê chung và theo nhãn.
+- **Phiên tương tự** (thử nghiệm): `vn.stock('FPT').similar({ top })` tìm các phiên có trạng thái kỹ thuật giống phiên gần nhất và lợi nhuận 5, 20, 60 phiên sau đó.
 - **Cảnh báo**: `vn.stock('FPT').alert({ when: 'breakout' }, cb)` báo một lần mỗi phiên khi giá vượt đỉnh của `lookback` phiên trước. `when` nhận cả hàm `(tick) => boolean`, báo khi hàm đổi từ sai sang đúng. Chạy trên `watch()`, không lưu lại.
 - **Thanh khoản trong phiên**: `vn.market.intraday()` trả đường thanh khoản luỹ kế theo phút so với phiên trước tại cùng giờ, kèm độ rộng thị trường lúc gọi.
 - **Danh mục**: `vn.portfolio({ positions, cash })` định giá theo giá hiện tại, có từng vị thế, nhóm theo môi giới, theo ngành và tổng, tính bằng đồng. `vn.portfolio.save()` và `load()` lưu qua `Storage` (với `fileStorage()` là `~/.vnstock-js/portfolio.json`).

@@ -149,5 +149,17 @@ for (const p of d.points) console.log(p.time, p.close, p.value, p.valuePrevious)
 
 ### Backtest
 
-Available from 2.0.0 (`vn.stock(s).backtest(signal, opts)`). Until then, compute signals with
-`vnstock-js/indicators` (for example `turtleSignals(bars)`) over `history('2y')`.
+`tp`, `sl` and `ret` are percent (`tp: 7` is +7%). Entry is the next session's open; a session that
+touches both levels counts as the stop. One open trade per symbol unless `overlap: true`. A signal
+gets only the bars up to the session it judges; return `true`, a tag string, or a falsy value.
+Presets: `'breakout'`, `'oversold_bounce'`, `'ema_cross'`.
+
+```ts
+import { vn } from 'vnstock-js'
+
+const r = await vn.backtest(['FPT', 'VCB'], 'oversold_bounce', { tp: 5, sl: 3, hold: 10, range: '2y' })
+console.log(r.stats.all.winRate, r.stats.all.avgRet, r.trades.slice(0, 3))
+
+const s = await vn.stock('FPT').similar({ top: 10 })
+console.log(s.summary.ret20.avg, s.matches[0]?.time)
+```

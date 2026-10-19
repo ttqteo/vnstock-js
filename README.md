@@ -181,6 +181,36 @@ setTimeout(() => {
 }, 60000)
 ```
 
+## Backtest và phiên tương tự
+
+`backtest()` đo từng tín hiệu theo kiểu event study trên nến ngày: vào lệnh ở giá mở cửa phiên sau tín hiệu, thoát khi chạm chốt lời `tp`, cắt lỗ `sl` hoặc hết `hold` phiên. `tp`, `sl` và `ret` tính bằng phần trăm (`tp: 7` là +7%). Phiên chạm cả hai mức thì tính cắt lỗ trước. Mỗi mã chỉ một lệnh mở tại một thời điểm, truyền `overlap: true` để đếm mọi tín hiệu. Không tính phí, trượt giá, trần sàn.
+
+Tín hiệu là hàm nhận các nến tới phiên đang xét (không nhìn trước được), trả `true` hoặc một chuỗi làm nhãn nhóm, hoặc tên preset: `breakout` (đóng cửa vượt đỉnh 20 phiên), `oversold_bounce` (RSI 14 cắt lên 30), `ema_cross` (EMA20 cắt lên EMA50).
+
+```ts
+import { vn } from 'vnstock-js'
+
+const r = await vn.stock('FPT').backtest('breakout', { tp: 7, sl: 4, hold: 10 })
+console.log(r.stats.all.trades, r.stats.all.winRate, r.stats.all.avgRet)
+
+const many = await vn.backtest(['FPT', 'VCB', 'HPG'], (bars) => {
+  const last = bars[bars.length - 1]
+  const prev = bars[bars.length - 2]
+  if (!prev) return false
+  return last.close > prev.high ? (last.volume > prev.volume * 2 ? 'vol-x2' : 'vol-normal') : false
+}, { tp: 5, sl: 3, hold: 5, range: '5y' })
+console.log(many.stats.byTag)
+```
+
+`similar()` (thử nghiệm) tìm các phiên trong 5 năm có trạng thái giống phiên gần nhất (RSI, MACD histogram, khối lượng đột biến, độ dốc EMA20, khoảng cách tới đỉnh 52 tuần) và cho biết giá thay đổi bao nhiêu phần trăm sau 5, 20, 60 phiên. Giống nhau về trạng thái không có nghĩa là giống nhau về kết quả.
+
+```ts
+import { vn } from 'vnstock-js'
+
+const s = await vn.stock('FPT').similar({ top: 10 })
+console.log(s.matches.map((m) => [m.time, m.similarity, m.ret20]), s.summary.ret20)
+```
+
 ## Danh mục mã, lịch giao dịch, vàng, tỷ giá, tin tức
 
 ```ts

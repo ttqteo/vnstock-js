@@ -10,5 +10,8 @@ export type { Bar, Quote, BookLevel, Interval, Range, Exchange } from "./types";
 export type { Position, PortfolioInput, PortfolioSummary, ValuedPosition, PortfolioTotals } from "./compute/portfolio";
 export type { Tick, WatchOptions } from "./client/watch";
 export type { AlertOptions, AlertEvent, AlertRule } from "./client/alert";
+export type { Signal, BacktestOptions, BacktestResult, BacktestStats, Trade } from "./compute/backtest";
+export type { PresetName } from "./compute/signals";
+export type { SimilarOptions, SimilarResult, SimilarMatch, Fingerprint, ForwardStats } from "./compute/analog";
 export type { ForeignFlow, MarketForeignFlow, MarketForeignDay, IntradayPoint, MarketIntraday } from "./client/market";
 export * from "./errors";
