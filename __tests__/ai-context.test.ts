@@ -170,6 +170,15 @@ describe("computePerformance", () => {
     expect(p.change1d as number).toBeGreaterThan(0);
   });
 
+  it("reports change in percent, like changePct", async () => {
+    const bar = (time: string, close: number): Bar => ({ time, open: close, high: close, low: close, close, volume: 0, value: null });
+    const p = computePerformance([bar("2024-01-01", 50000), bar("2024-01-02", 55000)]);
+    expect(p.change1d).toBe(10);
+    const ctx = await buildContext(fakeSource(makeUptrend(220)), "VCB");
+    const text = formatAIPrompt({ ...ctx, performance: p }, "en");
+    expect(text).toContain("1d +10.00%");
+  });
+
   it("returns null for short data", () => {
     const data = makeUptrend(20);
     const p = computePerformance(data);

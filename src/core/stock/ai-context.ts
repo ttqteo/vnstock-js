@@ -43,6 +43,7 @@ export interface VolumeInfo {
   zscore: number;
 }
 
+/** Close-to-close change over 1, 7, 30 and 90 sessions, in percent: 5.2 is +5.2%. */
 export interface PerformanceInfo {
   change1d: number | null;
   change7d: number | null;
@@ -302,7 +303,7 @@ export function computePerformance(data: Bar[]): PerformanceInfo {
     const idx = data.length - 1 - daysBack;
     if (idx < 0) return null;
     const ref = data[idx].close;
-    return ref > 0 ? (last - ref) / ref : null;
+    return ref > 0 ? Math.round(((last - ref) / ref) * 100 * 1000) / 1000 : null;
   }
   return { change1d: chg(1), change7d: chg(7), change30d: chg(30), change90d: chg(90) };
 }
@@ -340,7 +341,7 @@ export function formatAIPrompt(ctx: AIContext, lang: "vi" | "en" = "vi", price?:
     lines.push(`Support: ${ctx.levels.support.map((v) => p(v, 2)).join(" / ") || "n/a"}`);
     lines.push(`Resistance: ${ctx.levels.resistance.map((v) => p(v, 2)).join(" / ") || "n/a"}`);
     const perf = ctx.performance;
-    const fmtPct = (v: number | null) => (v === null ? "n/a" : (v >= 0 ? "+" : "") + (v * 100).toFixed(2) + "%");
+    const fmtPct = (v: number | null) => (v === null ? "n/a" : (v >= 0 ? "+" : "") + v.toFixed(2) + "%");
     lines.push(`Change: 1d ${fmtPct(perf.change1d)} · 7d ${fmtPct(perf.change7d)} · 30d ${fmtPct(perf.change30d)} · 90d ${fmtPct(perf.change90d)}`);
   } else {
     lines.push(`=== ${ctx.symbol} · ${ctx.asOf} ===`);
@@ -362,7 +363,7 @@ export function formatAIPrompt(ctx: AIContext, lang: "vi" | "en" = "vi", price?:
     lines.push(`Support: ${ctx.levels.support.map((v) => p(v, 2)).join(" / ") || "n/a"}`);
     lines.push(`Resistance: ${ctx.levels.resistance.map((v) => p(v, 2)).join(" / ") || "n/a"}`);
     const perf = ctx.performance;
-    const fmtPct = (v: number | null) => (v === null ? "n/a" : (v >= 0 ? "+" : "") + (v * 100).toFixed(2) + "%");
+    const fmtPct = (v: number | null) => (v === null ? "n/a" : (v >= 0 ? "+" : "") + v.toFixed(2) + "%");
     lines.push(`Change: 1d ${fmtPct(perf.change1d)} · 7d ${fmtPct(perf.change7d)} · 30d ${fmtPct(perf.change30d)} · 90d ${fmtPct(perf.change90d)}`);
   }
   return lines.join("\n");

@@ -16,6 +16,7 @@ Bản 2.0.0 viết lại thư viện từ đầu: một API gọn thay cho hai b
 - **Chỉ báo chuyển sang `vnstock-js/indicators`**, nhận `Bar[]` và trả kết quả theo `time`.
 - **Sàng lọc** dùng `where: { pe: { lt: 15 } }` và `sort: '-roe'` thay cho `filters`, `sortBy`, `order`. Truyền `filters` sẽ báo lỗi kèm gợi ý.
 - **Tham số luôn là `symbol`**, không còn `ticker`.
+- **`context().performance` tính bằng phần trăm** như `changePct` (`5` là tăng 5%), trước là phân số (`0.05`). `vn.symbols()` và `vn.search()` trả sàn `HOSE` thay cho `HSX` của VCI.
 - **Watchlist rời khỏi SDK**: dùng CLI `vnstock watchlist` hoặc tool MCP `watchlist`, vẫn đọc file `~/.vnstock-js/watchlist.json` cũ.
 - **Gỡ axios và date-fns**: mọi request đi qua `fetch` có sẵn. Cần Node 18 trở lên.
 
