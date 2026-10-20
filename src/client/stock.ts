@@ -337,6 +337,7 @@ export class IndexHandle extends BaseHandle {
       value: last && last.value !== null ? last.value : 0,
       foreignBuyVolume: 0,
       foreignSellVolume: 0,
+      matchVolume: 0,
       bids: [],
       asks: [],
     };

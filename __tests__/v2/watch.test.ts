@@ -23,6 +23,7 @@ function quote(symbol: string, price: number): Quote {
     value: 127000000,
     foreignBuyVolume: 0,
     foreignSellVolume: 0,
+    matchVolume: 0,
     bids: [],
     asks: [],
   };

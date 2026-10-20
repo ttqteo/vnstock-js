@@ -46,6 +46,7 @@ function quote(symbol: string, over: Partial<Quote> = {}): Quote {
     value: 127000000,
     foreignBuyVolume: 1000,
     foreignSellVolume: 0,
+    matchVolume: 0,
     bids: [],
     asks: [],
     ...over,

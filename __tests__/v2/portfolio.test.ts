@@ -21,6 +21,7 @@ function quote(symbol: string, price: number, ref: number = price): Quote {
     value: 0,
     foreignBuyVolume: 0,
     foreignSellVolume: 0,
+    matchVolume: 0,
     bids: [],
     asks: [],
   };

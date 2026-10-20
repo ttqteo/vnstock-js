@@ -18,6 +18,7 @@ const quote = (symbol: string, over: any = {}) => ({
   value: 227e9,
   foreignBuyVolume: 0,
   foreignSellVolume: 0,
+  matchVolume: 0,
   bids: [],
   asks: [],
   ...over,

@@ -65,6 +65,7 @@ export function toQuote(raw: any): Quote {
     avg: m.avgMatchPrice || 0,
     volume: m.accumulatedVolume || 0,
     value: Math.round((m.accumulatedValue || 0) * MILLION),
+    matchVolume: m.matchVol || 0,
     foreignBuyVolume: m.foreignBuyVolume || 0,
     foreignSellVolume: m.foreignSellVolume || 0,
     bids: (ba.bidPrices || []).map((b: any) => ({ price: b.price || 0, volume: b.volume || 0 })),

@@ -39,8 +39,11 @@ export interface Quote {
   high: number;
   low: number;
   avg: number;
+  /** Session total. */
   volume: number;
   value: number;
+  /** Volume of the last match; 0 before the first. */
+  matchVolume: number;
   foreignBuyVolume: number;
   foreignSellVolume: number;
   bids: BookLevel[];
