@@ -314,7 +314,7 @@ describe("client additions for the CLI and MCP", () => {
       bodies.push(JSON.parse(init.body));
       const type = JSON.parse(init.body).topStockType;
       return new Response(
-        JSON.stringify([{ stockCode: type === 1 ? "FPT" : "VCB", lastPrice1DayAgo: 125800, group: "HOSE", marketCap: 185e12, liquidity: 3e11 }])
+        JSON.stringify([{ stockCode: type === 1 ? "FPT" : "VCB", lastPrice1DayAgo: 125800, group: "HOSE", marketCap: 185e6, liquidity: 3e5 }])
       );
     };
     const m = await client(fakeSource(), fakeFetch).topMovers({ limit: 1 });

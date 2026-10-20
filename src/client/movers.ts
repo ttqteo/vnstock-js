@@ -8,7 +8,9 @@ export interface TopMover {
   price1DayAgo: number | null;
   price5DaysAgo: number | null;
   price20DaysAgo: number | null;
+  /** Market capitalisation in dong. */
   marketCap: number | null;
+  /** Average traded value as the source computes it, in dong. */
   liquidity: number | null;
 }
 
@@ -23,6 +25,12 @@ function num(v: unknown): number | null {
   return typeof v === "number" && isFinite(v) ? v : null;
 }
 
+/** This endpoint reports money in million dong. */
+function millionToDong(v: unknown): number | null {
+  const n = num(v);
+  return n === null ? null : Math.round(n * 1e6);
+}
+
 async function side(t: Transport, gainers: boolean): Promise<TopMover[]> {
   const raw = await t.request<any[]>({
     url: URL,
@@ -35,8 +43,8 @@ async function side(t: Transport, gainers: boolean): Promise<TopMover[]> {
     price1DayAgo: num(r.lastPrice1DayAgo),
     price5DaysAgo: num(r.lastPrice5DaysAgo),
     price20DaysAgo: num(r.lastPrice20DaysAgo),
-    marketCap: num(r.marketCap),
-    liquidity: num(r.liquidity),
+    marketCap: millionToDong(r.marketCap),
+    liquidity: millionToDong(r.liquidity),
   }));
 }
 
