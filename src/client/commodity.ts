@@ -99,10 +99,11 @@ async function goldBtmc(t: Transport): Promise<GoldQuote[]> {
     seen.add(key);
     // Coins ("ĐỒNG XU VRTL 0.1") are quoted per coin with no unit in the name, so they have no price per luong.
     if (/^ĐỒNG XU\b/i.test(name.trim())) return;
-    // Gold rows carry a karat and quote dong per chi; silver rows have none and quote each
-    // product, so the price is divided by the weight in its name.
-    const luong = karat ? null : luongInName(name);
-    const factor = karat ? CHI_PER_LUONG : luong ? 1 / luong : null;
+    // Gold quotes dong per chi; silver ("BẠC ...") quotes each product, so its price is
+    // divided by the weight in its name.
+    const silver = /^BẠC\s/i.test(name.trim());
+    const luong = silver ? luongInName(name) : null;
+    const factor = !silver ? CHI_PER_LUONG : luong ? 1 / luong : null;
     out.push({
       name,
       code: "",
