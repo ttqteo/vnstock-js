@@ -16,7 +16,11 @@ export interface ProxyOptions {
   fetch?: typeof fetch;
   /** Seconds a CDN may cache successful GET responses. 0 disables. Default 30. */
   cacheSeconds?: number;
+  /** Largest request body forwarded, in bytes; anything larger is 413. Default 65536. */
+  maxBodyBytes?: number;
 }
+
+const MAX_BODY_BYTES = 65536;
 
 function isTraversal(path: string): boolean {
   let decoded = path;
@@ -26,6 +30,28 @@ function isTraversal(path: string): boolean {
     return true;
   }
   return path.includes("..") || decoded.includes("..") || decoded.includes("\\");
+}
+
+/** The body as text, or null once it passes `max` bytes; stops reading there. */
+async function readLimited(req: Request, max: number): Promise<string | null> {
+  if (Number(req.headers.get("content-length")) > max) return null;
+  if (!req.body) return "";
+  // No Buffer: this runs on Workers and edge runtimes too.
+  const reader = req.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return text + decoder.decode();
 }
 
 /**
@@ -39,6 +65,7 @@ export function createProxyHandler(options: ProxyOptions): (req: Request) => Pro
   const doFetch: typeof fetch = options.fetch || ((input, init) => globalThis.fetch(input, init));
   const base = options.basePath.replace(/\/$/, "");
   const cacheSeconds = options.cacheSeconds ?? 30;
+  const maxBodyBytes = options.maxBodyBytes ?? MAX_BODY_BYTES;
 
   return async function handle(req: Request): Promise<Response> {
     const u = new URL(req.url);
@@ -59,7 +86,8 @@ export function createProxyHandler(options: ProxyOptions): (req: Request) => Pro
       "Device-Id": getDeviceId(),
       Cookie: getCookieHeader(target),
     };
-    const body = req.method === "GET" || req.method === "HEAD" ? undefined : await req.text();
+    const body = req.method === "GET" || req.method === "HEAD" ? undefined : await readLimited(req, maxBodyBytes);
+    if (body === null) return new Response("Payload too large", { status: 413 });
     let upstream: Response;
     try {
       upstream = await doFetch(target, { method: req.method, headers, body });
@@ -67,7 +95,12 @@ export function createProxyHandler(options: ProxyOptions): (req: Request) => Pro
       return new Response("Bad gateway", { status: 502 });
     }
     setCookiesFromHeaders(target, upstream.headers);
-    const out = new Headers({ "content-type": upstream.headers.get("content-type") || "application/json" });
+    // Upstream HTML (a Cloudflare page, a reflected error) must not run as a page on this origin.
+    const out = new Headers({
+      "content-type": upstream.headers.get("content-type") || "application/json",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; sandbox",
+    });
     if (req.method === "GET" && upstream.ok && cacheSeconds > 0) {
       out.set("cache-control", "public, s-maxage=" + cacheSeconds + ", stale-while-revalidate=" + cacheSeconds * 2);
     }
@@ -102,13 +135,23 @@ export function workerHandler(options: Partial<ProxyOptions> = {}) {
  */
 export function expressHandler(options: Partial<ProxyOptions> = {}) {
   const basePath = options.basePath || "/api/vnstock";
+  const maxBodyBytes = options.maxBodyBytes ?? MAX_BODY_BYTES;
   const handle = createProxyHandler({ ...options, basePath });
   return async (req: any, res: any, next: any) => {
     const url = String(req.originalUrl || req.url);
     if (!url.startsWith(basePath)) return next();
     try {
       const chunks: Uint8Array[] = [];
-      for await (const c of req) chunks.push(c);
+      let size = 0;
+      for await (const c of req) {
+        size += c.length;
+        if (size > maxBodyBytes) {
+          res.status(413);
+          res.send(Buffer.from("Payload too large"));
+          return;
+        }
+        chunks.push(c);
+      }
       const request = new Request("http://local" + url, {
         method: req.method,
         body: chunks.length ? Buffer.concat(chunks) : undefined,

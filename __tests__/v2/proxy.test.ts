@@ -103,6 +103,53 @@ describe("proxy", () => {
     expect((await off(new Request(BASE + "/vci-iq/api/iq-insight-service/v1/company/FPT"))).headers.get("cache-control")).toBeNull();
   });
 
+  it("stops upstream content from running as a page on the proxy's origin", async () => {
+    const handle = createProxyHandler({
+      basePath: "/api/vnstock",
+      fetch: (async () => new Response("<script>alert(1)</script>", { status: 403, headers: { "content-type": "text/html" } })) as any,
+    });
+    const res = await handle(new Request(BASE + "/vci-trading/api/price/x"));
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
+  });
+
+  it("refuses bodies over maxBodyBytes before calling upstream", async () => {
+    const seen: any[] = [];
+    const handle = createProxyHandler({ basePath: "/api/vnstock", maxBodyBytes: 10, fetch: upstream(seen) });
+    const url = BASE + "/vci-trading/api/price/symbols/getList";
+    expect((await handle(new Request(url, { method: "POST", body: "x".repeat(11) }))).status).toBe(413);
+    const declared = new Request(url, { method: "POST", body: "{}", headers: { "content-length": "999" } });
+    expect((await handle(declared)).status).toBe(413);
+    expect((await handle(new Request(url, { method: "POST", body: "x".repeat(10) }))).status).toBe(200);
+    expect(seen).toHaveLength(1);
+  });
+
+  it("stops reading an Express body once it passes maxBodyBytes", async () => {
+    const seen: any[] = [];
+    const mw = expressHandler({ maxBodyBytes: 10, fetch: upstream(seen) });
+    const sent: any = { headers: {} };
+    const res = {
+      status: (s: number) => (sent.status = s),
+      setHeader: (k: string, v: string) => (sent.headers[k] = v),
+      send: (b: Buffer) => (sent.body = b.toString()),
+    };
+    let pulled = 0;
+    const req: any = {
+      method: "POST",
+      originalUrl: "/api/vnstock/vci-trading/api/price/symbols/getList",
+      async *[Symbol.asyncIterator]() {
+        for (let i = 0; i < 100; i++) {
+          pulled++;
+          yield Buffer.from("xxxxxx");
+        }
+      },
+    };
+    await mw(req, res, jest.fn());
+    expect(sent.status).toBe(413);
+    expect(pulled).toBe(2);
+    expect(seen).toHaveLength(0);
+  });
+
   it("offers an Express middleware that forwards the body and skips other paths", async () => {
     const seen: any[] = [];
     const mw = expressHandler({ fetch: upstream(seen) });

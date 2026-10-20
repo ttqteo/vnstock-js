@@ -268,7 +268,7 @@ const price = await vn.stock('FPT').price()
 console.log(price.price)
 ```
 
-Proxy chỉ chuyển tiếp tới hai host VietCap mà thư viện dùng, theo danh sách đường dẫn cố định. Có sẵn `workerHandler()` cho Cloudflare Workers, Deno, Bun và `expressHandler()` cho Express.
+Proxy chỉ chuyển tiếp tới hai host VietCap mà thư viện dùng, theo danh sách đường dẫn cố định. Body lớn hơn 64 KB bị trả 413 (đổi bằng `maxBodyBytes`), và phản hồi luôn kèm `nosniff` cùng CSP `sandbox` để nội dung từ upstream không chạy được như một trang trên domain của bạn. Có sẵn `workerHandler()` cho Cloudflare Workers, Deno, Bun và `expressHandler()` cho Express.
 
 ## Tùy chỉnh client
 
