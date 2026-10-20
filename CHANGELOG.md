@@ -1,80 +1,71 @@
 # Changelog
 
-## Chưa phát hành (2.0.0)
+## 2.0.0 Làm lại API, tiền tính bằng đồng
 
-Bản 2.0.0 làm lại API từ đầu. Mục này ghi phần đã xong của mốc M1 (nền tảng, chỉ báo, client mới, gỡ v1), M2 (danh mục, lịch sử khối ngoại, theo dõi giá), M3 (cảnh báo, thanh khoản trong phiên), M4 (backtest, phiên tương tự) và M5 (MCP, CLI, hướng dẫn nâng cấp). Bảng đối chiếu v1 sang v2 và cách đổi đơn vị nằm trong MIGRATION.md.
+Bản 2.0.0 viết lại thư viện từ đầu: một API gọn thay cho hai bộ API song song của 1.x, mọi số tiền tính bằng đồng, chạy được trên Node, serverless và trình duyệt (qua proxy), kèm tài liệu để AI agent tích hợp đúng ngay lần đầu. Không có lớp tương thích với 1.x. Bảng đối chiếu từng lời gọi và cách đổi đơn vị nằm trong [MIGRATION.md](MIGRATION.md); hãy đọc kỹ mục Đơn vị trước khi nâng cấp.
 
 ### Thay đổi không tương thích
 
-- **API mới**: `import { vn, createClient } from 'vnstock-js'`. `vn.stock('FPT')` trả về một handle với `price()`, `history()`, `company()`, `financials()`, `foreign()`, `context()`, `prompt()`, `patterns()`, `watch()`, `alert()`, `backtest()`, `similar()`. `vn.index('VNINDEX')` có `price()`, `history()`, `context()`, `health()`. Cấp client có `prices`, `watch`, `market`, `portfolio`, `backtest`, `screen`, `search`, `symbols`, `calendar`, `gold`, `fx`, `news`, `topMovers`.
-- **Gỡ API v1**: default export, class `Vnstock`, `stock`, `commodity`, `market`, `news`, các hàm easy mode (`quickQuote`, `recentHistory`, `compareSymbols`, `topMovers`), `watchlist`, `realtime` và chỉ báo ở entry gốc không còn nữa.
-- **Không còn `init()`**: danh mục mã, lịch nghỉ và tỷ số quý được tải ở lần dùng đầu, qua một `Storage` (mặc định trong bộ nhớ, `fileStorage()` ở `vnstock-js/node`). `NotInitializedError` bị gỡ.
-- **Tiền tính bằng đồng**: giá cổ phiếu, giá trị giao dịch, vốn hóa, dòng tiền khối ngoại và thanh khoản thị trường trước là nghìn đồng hoặc tỷ đồng, nay là đồng. Chỉ số vẫn là điểm. Realtime cũng trả giá bằng đồng.
-- **Nến dùng `time`** thay cho `date`, theo giờ Việt Nam: `2026-10-16` cho nến ngày, `2026-10-16T09:15:00+07:00` cho nến trong phiên.
+- **API mới**: `import { vn, createClient } from 'vnstock-js'`. `vn.stock('FPT')` trả về handle với `price()`, `history()`, `company()`, `shareholders()`, `officers()`, `events()`, `dividends()`, `news()`, `financials()`, `foreign()`, `context()`, `prompt()`, `patterns()`, `watch()`, `alert()`, `backtest()`, `similar()`. `vn.index('VNINDEX')` có `price()`, `history()`, `context()`, `health()`. Cấp client có `prices`, `watch`, `market`, `portfolio`, `backtest`, `screen`, `search`, `symbols`, `calendar`, `gold`, `fx`, `news`, `topMovers`.
+- **Gỡ API 1.x**: default export, class `Vnstock`, `stock`, `commodity`, `market`, `news`, các hàm easy mode (`quickQuote`, `recentHistory`, `compareSymbols`, `topMovers`), `watchlist`, `realtime` và chỉ báo ở entry gốc không còn nữa.
+- **Không còn `init()`**: danh mục mã, lịch nghỉ và tỷ số quý được tải ở lần dùng đầu, qua một `Storage` (mặc định trong bộ nhớ, `fileStorage()` ở `vnstock-js/node` cache ở `~/.vnstock-js`). `NotInitializedError` bị gỡ.
+- **Tiền tính bằng đồng**: giá cổ phiếu (trước là nghìn đồng), giá trị giao dịch của nến (trước là triệu đồng), dòng tiền khối ngoại và thanh khoản thị trường (trước là tỷ đồng), vốn hoá, báo cáo tài chính, giá vàng đều là đồng. Chỉ số vẫn là điểm, `changePct` vẫn là phần trăm, tỷ số tài chính là phân số (`roe: 0.15` là 15%).
+- **Nến dùng `time`** thay cho `date`, theo giờ Việt Nam: `2026-10-16` cho nến ngày, `2026-10-16T09:15:00+07:00` cho nến trong phiên. Với nến trong phiên, `value` là giá trị giao dịch luỹ kế từ đầu phiên.
+- **Bảng giá trả `Quote`** với tên trường mới: `ref`, `ceiling`, `floor`, `high`, `low`, `avg`, `volume`, `value`, `matchVolume`, `bids`, `asks` thay cho `referencePrice`, `ceilingPrice`, `totalVolume`, `totalValue`, `bidPrices`...
 - **Khoảng thời gian và khung nến**: `history('6mo')` hoặc `history({ from, to, interval })`. Range `1d 5d 1mo 3mo 6mo ytd 1y 2y 5y max`, interval `1m 5m 15m 30m 1h 1d 1w 1mo`. Range kiểu cũ như `6m` báo lỗi kèm gợi ý.
 - **Chỉ báo chuyển sang `vnstock-js/indicators`**, nhận `Bar[]` và trả kết quả theo `time`.
 - **Sàng lọc** dùng `where: { pe: { lt: 15 } }` và `sort: '-roe'` thay cho `filters`, `sortBy`, `order`. Truyền `filters` sẽ báo lỗi kèm gợi ý.
-- **Tham số luôn là `symbol`**. MCP vẫn giữ tên 22 tool cũ; `screen_stocks` nhận thêm `where` và `sort`, `get_financials` nhận thêm `ratios`.
+- **Tham số luôn là `symbol`**, không còn `ticker`.
+- **Watchlist rời khỏi SDK**: dùng CLI `vnstock watchlist` hoặc tool MCP `watchlist`, vẫn đọc file `~/.vnstock-js/watchlist.json` cũ.
 - **Gỡ axios và date-fns**: mọi request đi qua `fetch` có sẵn. Cần Node 18 trở lên.
 
 ### Mới
 
-- **MCP thêm 5 tool** (tổng 27): `find_patterns`, `get_foreign_history`, `portfolio_summary`, `backtest_signal` (preset `breakout`, `oversold_bounce`, `ema_cross`), `find_similar_setups`.
-- **CLI thêm lệnh** `patterns`, `similar`, `backtest`, `gold`, `compare`, `watchlist`, `screen`, `portfolio` (xem, `add`, `remove`, `cash`). Lệnh mới in cùng nội dung với tool MCP tương ứng, `--json` cho dữ liệu.
-- **MIGRATION.md**: bảng đối chiếu từng lời gọi v1 sang v2 và mục đơn vị.
-- **Backtest kiểu event study**: `vn.stock('FPT').backtest(signal, { tp, sl, hold })` và `vn.backtest(symbols, signal, opts)` vào lệnh ở giá mở cửa phiên sau tín hiệu, thoát theo chốt lời, cắt lỗ hoặc hết số phiên giữ. `tp`, `sl`, `ret` tính bằng phần trăm. Tín hiệu là hàm trên các nến tới phiên đang xét, hoặc preset `breakout`, `oversold_bounce`, `ema_cross`. Thống kê chung và theo nhãn.
-- **Phiên tương tự** (thử nghiệm): `vn.stock('FPT').similar({ top })` tìm các phiên có trạng thái kỹ thuật giống phiên gần nhất và lợi nhuận 5, 20, 60 phiên sau đó.
-- **Cảnh báo**: `vn.stock('FPT').alert({ when: 'breakout' }, cb)` báo một lần mỗi phiên khi giá vượt đỉnh của `lookback` phiên trước. `when` nhận cả hàm `(tick) => boolean`, báo khi hàm đổi từ sai sang đúng. Chạy trên `watch()`, không lưu lại.
-- **Thanh khoản trong phiên**: `vn.market.intraday()` trả đường thanh khoản luỹ kế theo phút so với phiên trước tại cùng giờ, kèm độ rộng thị trường lúc gọi.
-- **Danh mục**: `vn.portfolio({ positions, cash })` định giá theo giá hiện tại, có từng vị thế, nhóm theo môi giới, theo ngành và tổng, tính bằng đồng. `vn.portfolio.save()` và `load()` lưu qua `Storage` (với `fileStorage()` là `~/.vnstock-js/portfolio.json`).
-- **Lịch sử khối ngoại**: `vn.stock('FPT').foreign('3mo')` và `vn.market.foreign({ range: '1mo' })` đọc dữ liệu repo tự ghi mỗi ngày trong `data/foreign`, gộp theo tháng. Chỉ có từ ngày bắt đầu ghi.
-- **Theo dõi giá trực tiếp**: `vn.stock('FPT').watch(cb)` và `vn.watch([...], cb)` dùng chung một kết nối WebSocket và trả hàm dừng. `mode: 'poll'` hỏi bảng giá định kỳ cho serverless và trình duyệt.
-- **Proxy cho trình duyệt** ở `vnstock-js/proxy`: `nextHandler()`, `workerHandler()`, `expressHandler()`. Chỉ chuyển tiếp tới hai host VietCap theo danh sách đường dẫn cố định, chặn đường dẫn lạ (kể cả `%2e%2e`) và trả 502 khi nguồn không phản hồi.
+Dữ liệu và client:
+
+- **Client cấu hình được**: `createClient({ proxy, timeout, retries, storage, fetch, preload })`. Handle tạo đồng bộ, không gọi mạng cho tới lần dùng đầu; mã sai báo lỗi kèm gợi ý `Did you mean "FPT"?`.
 - **Gộp nến phía client** cho 5m, 15m, 30m, 1w, 1mo.
-- **Chỉ báo mới**: vùng hỗ trợ/kháng cự (`supportResistance`), vùng quá mua/quá bán theo RSI và Bollinger (`extremeZones`), bảy mẫu nến đảo chiều (`candlePatterns`), tín hiệu Turtle chỉ mua (`turtleSignals`), sức khỏe thị trường theo phương pháp của William O'Neil (`marketHealth`), z-score khối lượng, breakout có xác nhận khối lượng, điểm xoay (`swingPivots`) và `patternReport` gộp tất cả.
+- **Lịch sử khối ngoại**: `vn.stock('FPT').foreign('3mo')` và `vn.market.foreign({ range: '1mo' })`. VCI chỉ cho xem phiên hiện tại, nên repo tự ghi mỗi ngày vào `data/foreign` và thư viện đọc lại theo tháng. Dữ liệu chỉ có từ ngày bắt đầu ghi (năm 2026).
+- **Thanh khoản trong phiên**: `vn.market.intraday()` trả thanh khoản luỹ kế theo phút so với phiên trước tại cùng giờ, kèm độ rộng thị trường lúc gọi.
 - **Báo cáo tài chính** trả `{ unit: 'VND', fields, rows }` theo năm hoặc quý, kèm lịch sử tỷ số.
 - **Giá vàng** trả đồng/lượng (BTMC, dự phòng GiaVang.net); tỷ giá Vietcombank trả số.
-- **Lỗi có `hint`**: mã gõ sai nhận `Did you mean "FPT"?`, lỗi tải dữ liệu chỉ ra cách khắc phục.
-- **Build kép**: CommonJS (`.js`) và ESM (`.mjs`) cho `vnstock-js`, `vnstock-js/indicators`, `vnstock-js/proxy`, `vnstock-js/node`. Bản ESM nạp được trên Node, bundle cho trình duyệt không cần `fs`, `os`, `path`, `ws`.
+- **Lỗi có `hint`** chỉ cách sửa, và mọi lỗi `JSON.stringify` được.
+
+Danh mục, theo dõi và cảnh báo:
+
+- **Danh mục**: `vn.portfolio({ positions, cash })` định giá theo giá hiện tại, có từng vị thế, nhóm theo môi giới, theo ngành và tổng NAV. `cost` là giá vốn mỗi cổ phiếu bằng đồng. `vn.portfolio.save()` và `load()` lưu qua `Storage`.
+- **Theo dõi giá trực tiếp**: `vn.stock('FPT').watch(cb)` và `vn.watch([...], cb)` dùng chung một kết nối WebSocket và trả hàm dừng. `mode: 'poll'` hỏi bảng giá định kỳ cho serverless và trình duyệt.
+- **Cảnh báo**: `vn.stock('FPT').alert({ when: 'breakout' }, cb)` báo một lần mỗi phiên khi giá vượt đỉnh của `lookback` phiên trước; `when` nhận cả hàm `(tick) => boolean`, báo khi hàm đổi từ sai sang đúng. Không lưu lại, cảnh báo sống cùng tiến trình.
+
+Phân tích:
+
+- **Chỉ báo mới**: vùng hỗ trợ/kháng cự (`supportResistance`), vùng quá mua/quá bán theo RSI và Bollinger (`extremeZones`), bảy mẫu nến đảo chiều (`candlePatterns`), tín hiệu Turtle chỉ mua (`turtleSignals`), sức khoẻ thị trường theo phương pháp của William O'Neil (`marketHealth`), z-score khối lượng, breakout có xác nhận khối lượng, điểm xoay (`swingPivots`) và `patternReport` gộp tất cả. Trên client: `vn.stock('FPT').patterns()` và `vn.index('VNINDEX').health()`.
+- **Backtest kiểu event study**: `vn.stock('FPT').backtest(signal, { tp, sl, hold })` và `vn.backtest(symbols, signal, opts)`. Vào lệnh ở giá mở cửa phiên sau tín hiệu, thoát khi chạm chốt lời, cắt lỗ (tính trước nếu cùng phiên chạm cả hai) hoặc hết số phiên giữ. `tp`, `sl`, `ret` tính bằng phần trăm, mỗi mã một lệnh mở trừ khi `overlap: true`. Tín hiệu là hàm trên các nến tới phiên đang xét, hoặc preset `breakout`, `oversold_bounce`, `ema_cross`. Không tính phí, trượt giá, trần sàn.
+- **Phiên tương tự** (thử nghiệm): `vn.stock('FPT').similar({ top })` tìm các phiên trong 5 năm có trạng thái kỹ thuật giống phiên gần nhất và giá thay đổi bao nhiêu sau 5, 20, 60 phiên.
+
+Trình duyệt và đóng gói:
+
+- **Proxy cho trình duyệt** ở `vnstock-js/proxy`: `nextHandler()`, `workerHandler()`, `expressHandler()`. Chỉ chuyển tiếp tới hai host VietCap theo danh sách đường dẫn cố định, chặn đường dẫn lạ (kể cả `%2e%2e`) và trả 502 khi nguồn không phản hồi.
+- **Build kép**: CommonJS (`.js`) và ESM (`.mjs`) cho `vnstock-js`, `vnstock-js/indicators`, `vnstock-js/proxy`, `vnstock-js/node`. Entry gốc bundle được cho trình duyệt mà không cần `fs`, `os`, `path`, `events` hay `ws`.
 - **Cài từ git**: `prepare` tự build `dist`, nên cài từ một commit trên GitHub cũng dùng được.
-- **AGENTS.md** cho coding agent, và `npm run check-docs` kiểm tra mọi khối code trong README và AGENTS.md cùng `@example` của mọi API công khai, chạy trong CI.
-- **Ghi lịch sử khối ngoại hằng ngày**: script `record-foreign` và workflow ghi `data/foreign/YYYY/MM/DD.json` bằng đồng.
+
+MCP, CLI và tài liệu:
+
+- **MCP thêm 5 tool** (tổng 27, giữ nguyên tên 22 tool cũ): `find_patterns`, `get_foreign_history`, `portfolio_summary`, `backtest_signal`, `find_similar_setups`. `screen_stocks` nhận thêm `where` và `sort`, `get_financials` nhận thêm `ratios`. Dữ liệu trả về bằng đồng, phần tóm tắt in dạng dễ đọc như `125.8k`, `19.2 nghìn tỷ`.
+- **CLI thêm lệnh** `patterns`, `similar`, `backtest`, `gold`, `compare`, `watchlist`, `screen`, `portfolio` (xem, `add`, `remove`, `cash`). Lệnh mới in cùng nội dung với tool MCP tương ứng, `--json` cho dữ liệu.
+- **MIGRATION.md**: bảng đối chiếu từng lời gọi 1.x sang 2.0 và mục đơn vị.
+- **AGENTS.md** trong package cho coding agent; JSDoc kèm `@example` cho mọi API công khai, đọc được từ `.d.ts`. `npm run check-docs` kiểm tra mọi khối code trong README và AGENTS.md, chạy trong CI.
 
 ### Sửa
 
-- **Giá bạc BTMC quy đúng ra đồng/lượng**: BTMC báo giá bạc theo từng sản phẩm (miếng 1 lượng, thỏi 1 kg), không theo chỉ như vàng, nên trước đây bị nhân 10. Nay giá bạc được chia theo trọng lượng ghi trong tên sản phẩm; dòng không ghi trọng lượng trả `null`.
-- **`vn.gold()` chỉ giữ giá mới nhất của mỗi sản phẩm**: nguồn BTMC trả cả nhật ký cập nhật trong ngày (hàng trăm dòng lặp), nay mỗi sản phẩm còn một dòng. Đồng xu vàng (BTMC báo giá cả đồng xu, không quy được ra đồng/lượng) bị bỏ khỏi kết quả.
-- **`vn.screen()` chạy được với nguồn VCI thật**: trước đây nguồn bị spread thành object thường nên mất các method của class, mọi lần sàng lọc báo `fetchSymbolsByGroup is not a function`.
-- **Gộp nến 5m, 15m, 30m không còn cộng dồn `value`**: `value` của nến phút từ VCI là giá trị giao dịch luỹ kế trong phiên, trước đây bị cộng thêm nên ra số lớn gấp nhiều lần. Nay mỗi nến gộp giữ giá trị luỹ kế của phút cuối.
-- **Độ mạnh xu hướng không còn phụ thuộc mức giá**: trước đây cùng một xu hướng 0,2%/phiên cho độ mạnh khác nhau giữa mã giá 5 nghìn và mã giá 125 nghìn, và luôn chạm 1 khi giá tính bằng đồng. Nay độ dốc được tính theo phần trăm của EMA20.
-- **CLI không còn crash khi thoát trên Windows** (`UV_HANDLE_CLOSING`) sau khi gọi mạng.
-- **Các script ts-node** (`update-symbols`, `update-ratios`, `record-foreign`) chạy lại được sau khi chuyển sang ES2020.
+- **Lịch sử bỏ qua ngày bắt đầu**: ở 1.x, `stock.quote({ start })` trả 365 phiên tính lùi từ hôm nay bất kể `start`, còn khoảng dài hơn khoảng 1,5 năm thì bị cắt mất phần đầu, vì VCI chỉ trả `countBack` phiên tính lùi từ `to`. Lõi mới tính số phiên theo khoảng ngày rồi lọc từ `from`.
+- **`end` và `asOf` lệch một ngày theo múi giờ máy chạy**: ngày giờ nay luôn đọc theo giờ Việt Nam, cho cùng kết quả trên máy cá nhân và trên server UTC.
+- **Phần trăm thay đổi giá luôn `null`** ở `quickQuote`, `compareSymbols` và tool MCP `get_quote` của 1.x. `Quote.changePct` nay luôn có, bằng 0 trước lệnh khớp đầu tiên.
+- **Giá bạc BTMC gấp 10 lần**: BTMC báo giá bạc theo từng sản phẩm (miếng 1 lượng, thỏi 1 kg), không theo chỉ như vàng. Giá bạc nay được chia theo trọng lượng ghi trong tên sản phẩm; dòng không ghi trọng lượng trả `null`.
+- **`vn.gold()` trả hàng trăm dòng lặp**: nguồn BTMC trả cả nhật ký cập nhật trong ngày, nay mỗi sản phẩm còn một dòng mới nhất. Đồng xu vàng (BTMC báo giá cả đồng xu, không quy được ra đồng/lượng) bị bỏ khỏi kết quả.
+- **Độ mạnh xu hướng phụ thuộc mức giá**: cùng một xu hướng 0,2%/phiên từng cho độ mạnh khác nhau giữa mã giá 5 nghìn và mã giá 125 nghìn. Độ dốc nay tính theo phần trăm của EMA20.
+- **CLI crash khi thoát trên Windows** (`UV_HANDLE_CLOSING`) sau khi gọi mạng.
 - **Ngày của sự kiện doanh nghiệp, cổ đông, tin tức** đọc theo giờ Việt Nam thay vì giờ máy chạy.
-- **Watchlist** vẫn đọc file `~/.vnstock-js/watchlist.json` cũ.
-
-## Chưa phát hành
-
-### Sửa: `stock.quote` bỏ qua ngày bắt đầu
-
-`stock.quote({ ticker: "FPT", start: "2026-10-01" })` trả về 365 phiên tính lùi từ hôm nay, bắt đầu từ năm trước, thay vì từ ngày 1/10. Ngược lại, khoảng ngày dài hơn khoảng 1,5 năm thì bị cắt mất phần đầu.
-
-Nguyên nhân: API chart của VCI không dùng `from`, chỉ trả `countBack` phiên tính lùi từ `to`, còn thư viện luôn gửi `countBack = 365`. Lỗi có từ 1.1.0 và ảnh hưởng `stock.quote`, `stock.index`, `vnstock.stock.quote.history` khi không truyền `countBack`, cùng tool MCP `get_history`.
-
-Khi không truyền `countBack`, số phiên nay được tính theo khoảng ngày và kết quả được lọc từ `start`. Nếu có truyền `countBack` thì hành vi giữ nguyên như cũ.
-
-### Sửa: `end` và `asOf` lệch một ngày tùy múi giờ máy chạy
-
-Trên máy đặt giờ Việt Nam, `end: "2026-10-01"` chỉ trả tới phiên 30/9. Trên server chạy giờ UTC (Vercel, AWS Lambda) thì `end` lấy đủ ngày đó, nhưng `asOf` của `market.index` và `stock.aiContext` lại lấy dư sang phiên hôm sau.
-
-Nguyên nhân: VCI đóng dấu nến ngày lúc 00:00 UTC và tính `to` gồm cả mốc đó, còn thư viện đọc `end` theo nửa đêm giờ máy. Ở giờ Việt Nam, mốc này rơi vào 17:00 UTC của hôm trước. Trước đây `asOf` được bù bằng cách cộng thêm một ngày, nên chỉ đúng khi máy chạy giờ Việt Nam.
-
-`end` nay được đọc là hết ngày đó theo giờ UTC, nên luôn gồm phiên `end` dù máy đặt múi giờ nào. Phần bù cho `asOf` cũng đã được bỏ.
-
-### Sửa: `quickQuote` và `compareSymbols` luôn trả `change: null`
-
-Hai hàm này đọc field `percentPriceChange`, nhưng bảng giá chưa bao giờ trả field đó. Tool MCP `get_quote` vì vậy cũng luôn hiện `(n/a)`.
-
-`PriceBoardItem` có thêm `priceChange` (nghìn đồng) và `changePercent` (%), tính so với giá tham chiếu và bằng 0 khi phiên chưa có lệnh khớp. `change` của easy mode nay là `changePercent`, ví dụ `-0.862` nghĩa là giảm 0,862%.
 
 ## 1.5.1 Sửa lỗi serverless và lỗi phân loại request đứt giữa chừng
 
