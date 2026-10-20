@@ -2,7 +2,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { memoryStorage } from "../../src/storage";
-import { fileStorage, defaultDir } from "../../src/node";
+import { fileStorage, defaultDir, fallbackDir } from "../../src/node";
 
 describe.each([
   ["memory", () => memoryStorage()],
@@ -52,10 +52,35 @@ describe("fileStorage", () => {
     const s = fileStorage(path.join(blocker, "sub"));
     await s.set(key, "v");
     expect(await s.get(key)).toBe("v");
-    expect(fs.existsSync(path.join(os.tmpdir(), "vnstock-js", key + ".json"))).toBe(true);
+    expect(fs.existsSync(path.join(fallbackDir(), key + ".json"))).toBe(true);
     expect(await fileStorage(path.join(blocker, "sub")).get(key)).toBe("v");
     await s.remove(key);
     expect(await s.get(key)).toBeNull();
+  });
+
+  const posix = typeof process.getuid === "function" ? it : it.skip;
+
+  posix("keeps its temp fallback per user and private", async () => {
+    expect(fallbackDir()).toBe(path.join(os.tmpdir(), "vnstock-js-" + (process.getuid as () => number)()));
+    const parent = fs.mkdtempSync(path.join(os.tmpdir(), "vns-block-"));
+    fs.writeFileSync(path.join(parent, "file"), "");
+    await fileStorage(path.join(parent, "file", "sub")).set("private-" + Date.now(), "v");
+    expect(fs.statSync(fallbackDir()).mode & 0o077).toBe(0);
+  });
+
+  posix("ignores a temp fallback others can write to", async () => {
+    const key = "planted-" + Date.now();
+    fs.mkdirSync(fallbackDir(), { recursive: true });
+    fs.writeFileSync(path.join(fallbackDir(), key + ".json"), "planted");
+    const before = fs.statSync(fallbackDir()).mode & 0o777;
+    fs.chmodSync(fallbackDir(), 0o777);
+    try {
+      const s = fileStorage(fs.mkdtempSync(path.join(os.tmpdir(), "vns-")));
+      expect(await s.get(key)).toBeNull();
+    } finally {
+      fs.chmodSync(fallbackDir(), before);
+      fs.unlinkSync(path.join(fallbackDir(), key + ".json"));
+    }
   });
 
   it("defaults to ~/.vnstock-js", () => {

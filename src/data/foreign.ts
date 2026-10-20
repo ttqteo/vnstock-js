@@ -95,7 +95,8 @@ export function createForeignHistory(o: ForeignHistoryOptions): ForeignHistory {
 
   async function load<T>(key: string, url: string, fresh: (s: Stored<T>) => boolean, missing: T): Promise<T> {
     const cached = parseStored<T>(await o.storage.get(key).catch(() => null));
-    if (cached && fresh(cached)) return cached.data;
+    // A copy dated in the future is not fresh, or it would never expire.
+    if (cached && cached.fetchedAt <= o.now() && fresh(cached)) return cached.data;
     try {
       const data = await o.transport.request<T>({ url, method: "GET" });
       await o.storage.set(key, JSON.stringify({ fetchedAt: o.now(), data })).catch(() => undefined);

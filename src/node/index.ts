@@ -9,8 +9,28 @@ export function defaultDir(): string {
   return path.join(os.homedir(), ".vnstock-js");
 }
 
-function fallbackDir(): string {
-  return path.join(os.tmpdir(), "vnstock-js");
+/**
+ * Temp directory used when the storage directory cannot be created; per user where the OS has uids.
+ * @example
+ * fallbackDir(); // "/tmp/vnstock-js-1000" on Linux
+ */
+export function fallbackDir(): string {
+  const uid = typeof process.getuid === "function" ? process.getuid() : null;
+  return path.join(os.tmpdir(), uid === null ? "vnstock-js" : "vnstock-js-" + uid);
+}
+
+/**
+ * True when only this user can write to `dir`. A shared /tmp lets anyone create the fallback
+ * directory first and plant cache files in it. Windows has per-user temp directories and no uid.
+ */
+function isPrivate(dir: string): boolean {
+  if (typeof process.getuid !== "function") return true;
+  try {
+    const st = fs.statSync(dir);
+    return st.uid === process.getuid() && (st.mode & 0o022) === 0;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -28,14 +48,19 @@ export function fileStorage(dir: string = defaultDir()): Storage {
       fs.mkdirSync(dir, { recursive: true });
       resolved = dir;
     } catch {
-      resolved = fallbackDir();
-      fs.mkdirSync(resolved, { recursive: true });
+      const tmp = fallbackDir();
+      fs.mkdirSync(tmp, { recursive: true, mode: 0o700 });
+      if (!isPrivate(tmp)) throw new Error("Refusing to use " + tmp + ": other users can write to it");
+      resolved = tmp;
     }
     return resolved;
   }
   const fileFor = (base: string, key: string) => path.join(base, encodeURIComponent(key) + ".json");
   // Reads and removes look in both places, since an earlier write may have fallen back.
-  const candidates = (key: string) => [fileFor(resolved || dir, key), fileFor(fallbackDir(), key)];
+  const candidates = (key: string) => {
+    const tmp = fallbackDir();
+    return isPrivate(tmp) ? [fileFor(resolved || dir, key), fileFor(tmp, key)] : [fileFor(resolved || dir, key)];
+  };
   return {
     async get(key) {
       for (const file of candidates(key)) {

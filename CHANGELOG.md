@@ -57,7 +57,7 @@ Không đổi: chỉ số vẫn là điểm, `changePct` vẫn là phần trăm.
 **Chạy ở mọi nơi.**
 
 - `createClient({ proxy, timeout, retries, storage, fetch, preload })`. Handle tạo đồng bộ, không gọi mạng cho tới lần dùng đầu. Gõ sai mã thì lời gọi đầu tiên báo lỗi kèm `Did you mean "FPT"?`.
-- Core không đụng ổ đĩa nên chạy trên Vercel, Cloudflare Workers, Deno, Bun. Cache qua `Storage`: mặc định trong bộ nhớ, `fileStorage()` ở `vnstock-js/node` lưu vào `~/.vnstock-js`.
+- Core không đụng ổ đĩa nên chạy trên Vercel, Cloudflare Workers, Deno, Bun. Cache qua `Storage`: mặc định trong bộ nhớ, `fileStorage()` ở `vnstock-js/node` lưu vào `~/.vnstock-js`. Khi home không ghi được, `fileStorage()` dùng thư mục tạm riêng cho từng user (`vnstock-js-<uid>`, quyền 700) và bỏ qua thư mục tạm mà user khác ghi được. Bản cache có `fetchedAt` ở tương lai bị coi là hết hạn.
 - Proxy cho trình duyệt ở `vnstock-js/proxy` (`nextHandler()`, `workerHandler()`, `expressHandler()`), vì VietCap chặn CORS. Proxy chỉ chuyển tiếp tới hai host VietCap theo danh sách đường dẫn cố định, không phải open proxy. Body lớn hơn `maxBodyBytes` (mặc định 64 KB) bị trả 413, và phản hồi kèm `x-content-type-options: nosniff` cùng CSP `sandbox`.
 - Build cả CommonJS và ESM. Entry gốc bundle được cho trình duyệt mà không cần `fs`, `path`, `events` hay `ws`.
 - Lỗi có `hint` chỉ cách sửa, và `JSON.stringify` được.

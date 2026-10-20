@@ -73,6 +73,17 @@ describe("createForeignHistory", () => {
     expect(srv.urls.slice(3).sort()).toEqual(["2026/10.json", "index.json"]);
   });
 
+  it("refetches stored copies dated in the future", async () => {
+    const storage = memoryStorage();
+    const clock = { t: Date.parse("2026-10-14T10:00:00+07:00") };
+    const future = clock.t + 365 * 24 * HOUR;
+    await storage.set("foreign:index", JSON.stringify({ fetchedAt: future, data: { months: ["2026-09"] } }));
+    await storage.set("foreign:2026-09", JSON.stringify({ fetchedAt: future, data: month("2026-09", ["2026-09-01"]) }));
+    const srv = server(FILES);
+    const days = await history(srv, clock, storage).days("2026-09-01", "2026-10-14");
+    expect(days.map((d) => d.date)).toEqual(["2026-09-14", "2026-09-30", "2026-10-01", "2026-10-13"]);
+  });
+
   it("treats a listed month without a file as empty", async () => {
     const srv = server({ "index.json": { months: ["2026-10"] } });
     expect(await history(srv, { t: Date.parse("2026-10-14T10:00:00+07:00") }).days("2026-10-01", "2026-10-14")).toEqual([]);

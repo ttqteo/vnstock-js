@@ -51,6 +51,13 @@ describe("datasets", () => {
     expect(await ds.symbols()).toEqual([{ symbol: "NEW" }]);
   });
 
+  it("refetches a stored copy dated in the future instead of trusting it forever", async () => {
+    const storage = memoryStorage();
+    await storage.set("dataset:symbols", JSON.stringify({ fetchedAt: Date.now() + 365 * 86400000, data: [{ symbol: "FAKE" }] }));
+    const ds = createDatasets({ transport: fakeTransport({ [URLS.symbols]: [{ symbol: "FPT" }] }, []), storage, urls: URLS });
+    expect(await ds.symbols()).toEqual([{ symbol: "FPT" }]);
+  });
+
   it("falls back to stale storage when offline", async () => {
     const storage = memoryStorage();
     await storage.set("dataset:holidays", JSON.stringify({ fetchedAt: 0, data: { "2026": ["2026-01-01"] } }));

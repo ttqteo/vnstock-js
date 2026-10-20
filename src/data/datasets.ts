@@ -52,7 +52,9 @@ export function createDatasets(o: DatasetOptions): Datasets {
   async function load<T>(name: Name): Promise<T> {
     const key = "dataset:" + name;
     const cached = parseStored<T>(await o.storage.get(key).catch(() => null));
-    if (cached && Date.now() - cached.fetchedAt < ttl) return cached.data;
+    // A copy dated in the future is not fresh, or it would never expire.
+    const age = cached ? Date.now() - cached.fetchedAt : -1;
+    if (cached && age >= 0 && age < ttl) return cached.data;
     try {
       const data = await o.transport.request<T>({ url: urls[name], method: "GET" });
       await o.storage.set(key, JSON.stringify({ fetchedAt: Date.now(), data })).catch(() => undefined);
