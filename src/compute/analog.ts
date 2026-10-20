@@ -114,7 +114,8 @@ function forward(matches: SimilarMatch[], key: "ret5" | "ret20" | "ret60"): Forw
  */
 export function findSimilar(symbol: string, bars: Bar[], options: SimilarOptions = {}): SimilarResult {
   const top = options.top ?? 10;
-  if (!(Number.isInteger(top) && top >= 1 && top <= 50)) throw new InvalidParameterError("top", top, undefined, "top is a whole number from 1 to 50 (default 10).");
+  if (!(Number.isInteger(top) && top >= 1 && top <= 50))
+    throw new InvalidParameterError("top", top, undefined, "top is a whole number from 1 to 50 (default 10).");
   const prints = fingerprints(bars);
   const last = bars.length - 1;
   const today = last >= 0 ? prints[last] : null;

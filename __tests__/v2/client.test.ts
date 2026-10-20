@@ -11,7 +11,10 @@ function foreignServer() {
   const day = (date: string, rows: any[]) => ({ date, rows, totals: {} });
   const files: Record<string, unknown> = {
     "index.json": { months: ["2026-09", "2026-10"] },
-    "2026/09.json": { month: "2026-09", days: [day("2026-09-01", [["FPT", "HOSE", 1, 0, 127000, 0]]), day("2026-09-15", [["FPT", "HOSE", 100, 40, 12700000, 5080000]])] },
+    "2026/09.json": {
+      month: "2026-09",
+      days: [day("2026-09-01", [["FPT", "HOSE", 1, 0, 127000, 0]]), day("2026-09-15", [["FPT", "HOSE", 100, 40, 12700000, 5080000]])],
+    },
     "2026/10.json": { month: "2026-10", days: [day("2026-10-13", [["SHS", "HNX", 10, 0, 200000, 0]])] },
   };
   return async (url: any) => {
@@ -375,7 +378,12 @@ describe("portfolio", () => {
   it("refuses a stored portfolio it cannot read", async () => {
     const storage = memoryStorage();
     await storage.set("portfolio", "{not json");
-    const vn = createClient({ storage, now: () => NOW, _source: fakeSource() as any, _datasets: { symbols: async () => SYMBOLS as any, holidays: async () => ({}), ratios: async () => null } });
+    const vn = createClient({
+      storage,
+      now: () => NOW,
+      _source: fakeSource() as any,
+      _datasets: { symbols: async () => SYMBOLS as any, holidays: async () => ({}), ratios: async () => null },
+    });
     await expect(vn.portfolio.load()).rejects.toMatchObject({ code: "PARSE_ERROR" });
   });
 });
@@ -453,7 +461,11 @@ describe("backtest and similar", () => {
     expect(r.stats.all).toMatchObject({ trades: 1, wins: 1, winRate: 1 });
     expect(src.calls[0]).toMatchObject({ frame: "ONE_DAY" });
     expect((await client(src).stock("FPT").backtest("ema_cross", { tp: 5, sl: 3, hold: 10 })).trades).toEqual([]);
-    await expect(client(src).stock("FPT").backtest("macd" as any, { tp: 5, sl: 3, hold: 10 })).rejects.toMatchObject({ code: "INVALID_PARAMETER" });
+    await expect(
+      client(src)
+        .stock("FPT")
+        .backtest("macd" as any, { tp: 5, sl: 3, hold: 10 })
+    ).rejects.toMatchObject({ code: "INVALID_PARAMETER" });
   });
 
   it("vn.backtest pools the trades of several symbols", async () => {

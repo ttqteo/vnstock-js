@@ -310,7 +310,15 @@ function buildProgram(): Command {
     .action(function (symbols: string[], options: any) {
       return tool(
         "backtest_signal",
-        { symbols: symbols, preset: options.preset, tp: options.tp, sl: options.sl, hold: options.hold, range: options.range, overlap: Boolean(options.overlap) },
+        {
+          symbols: symbols,
+          preset: options.preset,
+          tp: options.tp,
+          sl: options.sl,
+          hold: options.hold,
+          range: options.range,
+          overlap: Boolean(options.overlap),
+        },
         options
       );
     });

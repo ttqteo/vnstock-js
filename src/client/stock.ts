@@ -254,7 +254,15 @@ export class StockHandle extends BaseHandle {
    * stop()
    */
   alert(options: AlertOptions, cb: AlertListener): () => void {
-    return startAlert({ symbol: this.symbol, hub: this.ctx.watch, ready: this.ensureKnown(), dailyBars: () => this.history("1y"), now: this.ctx.now, options, cb });
+    return startAlert({
+      symbol: this.symbol,
+      hub: this.ctx.watch,
+      ready: this.ensureKnown(),
+      dailyBars: () => this.history("1y"),
+      now: this.ctx.now,
+      options,
+      cb,
+    });
   }
 
   /**

@@ -379,4 +379,3 @@ describe("MCP handlers: v2 tools", () => {
     expect(text(res)).toContain("20 phiên sau: TB +4.5%");
   });
 });
-

@@ -108,8 +108,10 @@ export function tickFromQuote(q: Quote, now: number): Tick {
 
 /** Throws InvalidParameterError for an empty symbol list, a short interval or an unknown mode. */
 export function checkWatch(symbols: string[], options: WatchOptions = {}): void {
-  if (!Array.isArray(symbols) || symbols.length === 0) throw new InvalidParameterError("symbols", symbols, undefined, "Pass at least one symbol, e.g. ['FPT'].");
-  if (options.mode !== undefined && options.mode !== "stream" && options.mode !== "poll") throw new InvalidParameterError("mode", options.mode, ["stream", "poll"]);
+  if (!Array.isArray(symbols) || symbols.length === 0)
+    throw new InvalidParameterError("symbols", symbols, undefined, "Pass at least one symbol, e.g. ['FPT'].");
+  if (options.mode !== undefined && options.mode !== "stream" && options.mode !== "poll")
+    throw new InvalidParameterError("mode", options.mode, ["stream", "poll"]);
   if (options.interval !== undefined && !(options.interval >= 1000)) {
     throw new InvalidParameterError("interval", options.interval, undefined, "interval is in ms, at least 1000.");
   }

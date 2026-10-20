@@ -77,8 +77,10 @@ export function pctChange(from: number, to: number): number {
 export function checkBacktest(options: BacktestOptions): void {
   const o = options || ({} as BacktestOptions);
   if (!(typeof o.tp === "number" && o.tp > 0)) throw new InvalidParameterError("tp", o.tp, undefined, "tp is a percent above the entry, e.g. 7 for +7%.");
-  if (!(typeof o.sl === "number" && o.sl > 0 && o.sl < 100)) throw new InvalidParameterError("sl", o.sl, undefined, "sl is a percent below the entry between 0 and 100, e.g. 4 for -4%.");
-  if (!(Number.isInteger(o.hold) && o.hold >= 1 && o.hold <= 250)) throw new InvalidParameterError("hold", o.hold, undefined, "hold is a whole number of sessions from 1 to 250.");
+  if (!(typeof o.sl === "number" && o.sl > 0 && o.sl < 100))
+    throw new InvalidParameterError("sl", o.sl, undefined, "sl is a percent below the entry between 0 and 100, e.g. 4 for -4%.");
+  if (!(Number.isInteger(o.hold) && o.hold >= 1 && o.hold <= 250))
+    throw new InvalidParameterError("hold", o.hold, undefined, "hold is a whole number of sessions from 1 to 250.");
 }
 
 /**

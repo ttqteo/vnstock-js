@@ -1,7 +1,4 @@
-import {
-  ListedSymbol,
-  IndustryInfo, IndustryClassification,
-} from "../models/normalized";
+import { ListedSymbol, IndustryInfo, IndustryClassification } from "../models/normalized";
 import { Bar, Quote } from "../types";
 
 export interface BarsParams {

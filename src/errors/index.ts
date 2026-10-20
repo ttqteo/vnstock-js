@@ -11,14 +11,7 @@
  *   +-- ParseError            (unparseable response)
  */
 
-export type ErrorCode =
-  | "NETWORK_ERROR"
-  | "RATE_LIMIT"
-  | "API_ERROR"
-  | "INVALID_SYMBOL"
-  | "INVALID_PARAMETER"
-  | "PARSE_ERROR"
-  | "DATA_UNAVAILABLE";
+export type ErrorCode = "NETWORK_ERROR" | "RATE_LIMIT" | "API_ERROR" | "INVALID_SYMBOL" | "INVALID_PARAMETER" | "PARSE_ERROR" | "DATA_UNAVAILABLE";
 
 export class VnstockError extends Error {
   readonly code: ErrorCode;
@@ -82,12 +75,7 @@ export class ApiError extends VnstockError {
 
 export class InvalidSymbolError extends VnstockError {
   constructor(symbol: string, suggestion?: string) {
-    super(
-      'Unknown symbol "' + symbol + '".',
-      "INVALID_SYMBOL",
-      undefined,
-      suggestion ? 'Did you mean "' + suggestion + '"?' : undefined
-    );
+    super('Unknown symbol "' + symbol + '".', "INVALID_SYMBOL", undefined, suggestion ? 'Did you mean "' + suggestion + '"?' : undefined);
   }
 }
 

@@ -88,7 +88,10 @@ function caught(fn: () => void): unknown {
 
 describe("checkPortfolio", () => {
   it("rejects bad positions and cash with a hint", () => {
-    expect(caught(() => checkPortfolio({ positions: [{ symbol: "FPT", quantity: 0, cost: 1 }] }))).toMatchObject({ code: "INVALID_PARAMETER", hint: expect.stringContaining("quantity") });
+    expect(caught(() => checkPortfolio({ positions: [{ symbol: "FPT", quantity: 0, cost: 1 }] }))).toMatchObject({
+      code: "INVALID_PARAMETER",
+      hint: expect.stringContaining("quantity"),
+    });
     expect(caught(() => checkPortfolio({ positions: [{ symbol: "FPT", quantity: 1, cost: -5 }] }))).toMatchObject({ hint: expect.stringContaining("dong") });
     expect(caught(() => checkPortfolio({ positions: [], cash: { DNSE: "1" as any } }))).toMatchObject({ code: "INVALID_PARAMETER" });
     expect(caught(() => checkPortfolio({} as any))).toMatchObject({ code: "INVALID_PARAMETER" });

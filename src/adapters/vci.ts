@@ -1,17 +1,18 @@
 import { applyTransform } from "../pipeline/transform";
 import { symbolTransformConfig } from "../pipeline/transform/configs/listing";
+import { ListedSymbol, IndustryInfo, IndustryClassification } from "../models/normalized";
 import {
-  ListedSymbol,
-  IndustryInfo, IndustryClassification,
-} from "../models/normalized";
-import {
-  BASE_URL, CHART_URL, ALL_SYMBOLS_URL, VCI_HANDSHAKE_URL,
-  VCI_IQ_URL, VCI_COMPANY_URL, VCI_EVENTS_URL, VCI_NEWS_URL,
+  BASE_URL,
+  CHART_URL,
+  ALL_SYMBOLS_URL,
+  VCI_HANDSHAKE_URL,
+  VCI_IQ_URL,
+  VCI_COMPANY_URL,
+  VCI_EVENTS_URL,
+  VCI_NEWS_URL,
   PERIOD_MAP,
 } from "../shared/constants";
-import {
-  StockDataAdapter, FinancialParams, FinancialResult, BarsParams,
-} from "./types";
+import { StockDataAdapter, FinancialParams, FinancialResult, BarsParams } from "./types";
 import { Transport, RequestConfig, defaultTransport } from "../transport";
 import { Bar, Quote } from "../types";
 import { toBars, toQuote } from "./vci-transform";
@@ -23,36 +24,97 @@ var handshakeDone = false;
 var handshakePromise: Promise<void> | null = null;
 
 var NAMED_ENTITIES: Record<string, string> = {
-  nbsp: " ", amp: "&", quot: '"', apos: "'", lt: "<", gt: ">",
-  Agrave: "À", Aacute: "Á", Acirc: "Â", Atilde: "Ã", Auml: "Ä", Aring: "Å",
-  agrave: "à", aacute: "á", acirc: "â", atilde: "ã", auml: "ä", aring: "å",
-  Egrave: "È", Eacute: "É", Ecirc: "Ê", Euml: "Ë",
-  egrave: "è", eacute: "é", ecirc: "ê", euml: "ë",
-  Igrave: "Ì", Iacute: "Í", Icirc: "Î", Iuml: "Ï",
-  igrave: "ì", iacute: "í", icirc: "î", iuml: "ï",
-  Ograve: "Ò", Oacute: "Ó", Ocirc: "Ô", Otilde: "Õ", Ouml: "Ö",
-  ograve: "ò", oacute: "ó", ocirc: "ô", otilde: "õ", ouml: "ö",
-  Ugrave: "Ù", Uacute: "Ú", Ucirc: "Û", Uuml: "Ü",
-  ugrave: "ù", uacute: "ú", ucirc: "û", uuml: "ü",
-  Yacute: "Ý", yacute: "ý", yuml: "ÿ",
-  Ntilde: "Ñ", ntilde: "ñ",
-  Ccedil: "Ç", ccedil: "ç",
-  szlig: "ß", AElig: "Æ", aelig: "æ", Oslash: "Ø", oslash: "ø",
-  copy: "©", reg: "®", trade: "™",
-  hellip: "…", mdash: "—", ndash: "–",
-  lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”",
-  laquo: "«", raquo: "»",
-  middot: "·", bull: "•", deg: "°",
+  nbsp: " ",
+  amp: "&",
+  quot: '"',
+  apos: "'",
+  lt: "<",
+  gt: ">",
+  Agrave: "À",
+  Aacute: "Á",
+  Acirc: "Â",
+  Atilde: "Ã",
+  Auml: "Ä",
+  Aring: "Å",
+  agrave: "à",
+  aacute: "á",
+  acirc: "â",
+  atilde: "ã",
+  auml: "ä",
+  aring: "å",
+  Egrave: "È",
+  Eacute: "É",
+  Ecirc: "Ê",
+  Euml: "Ë",
+  egrave: "è",
+  eacute: "é",
+  ecirc: "ê",
+  euml: "ë",
+  Igrave: "Ì",
+  Iacute: "Í",
+  Icirc: "Î",
+  Iuml: "Ï",
+  igrave: "ì",
+  iacute: "í",
+  icirc: "î",
+  iuml: "ï",
+  Ograve: "Ò",
+  Oacute: "Ó",
+  Ocirc: "Ô",
+  Otilde: "Õ",
+  Ouml: "Ö",
+  ograve: "ò",
+  oacute: "ó",
+  ocirc: "ô",
+  otilde: "õ",
+  ouml: "ö",
+  Ugrave: "Ù",
+  Uacute: "Ú",
+  Ucirc: "Û",
+  Uuml: "Ü",
+  ugrave: "ù",
+  uacute: "ú",
+  ucirc: "û",
+  uuml: "ü",
+  Yacute: "Ý",
+  yacute: "ý",
+  yuml: "ÿ",
+  Ntilde: "Ñ",
+  ntilde: "ñ",
+  Ccedil: "Ç",
+  ccedil: "ç",
+  szlig: "ß",
+  AElig: "Æ",
+  aelig: "æ",
+  Oslash: "Ø",
+  oslash: "ø",
+  copy: "©",
+  reg: "®",
+  trade: "™",
+  hellip: "…",
+  mdash: "—",
+  ndash: "–",
+  lsquo: "‘",
+  rsquo: "’",
+  ldquo: "“",
+  rdquo: "”",
+  laquo: "«",
+  raquo: "»",
+  middot: "·",
+  bull: "•",
+  deg: "°",
 };
 
 function decodeEntities(s: string): string {
   return s.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, function (_, code) {
     if (code.charAt(0) === "#") {
-      var n = code.charAt(1) === "x" || code.charAt(1) === "X"
-        ? parseInt(code.substring(2), 16)
-        : parseInt(code.substring(1), 10);
+      var n = code.charAt(1) === "x" || code.charAt(1) === "X" ? parseInt(code.substring(2), 16) : parseInt(code.substring(1), 10);
       if (isFinite(n) && n > 0 && n < 0x10ffff) {
-        try { return String.fromCodePoint(n); } catch (_) { return ""; }
+        try {
+          return String.fromCodePoint(n);
+        } catch (_) {
+          return "";
+        }
       }
       return "";
     }
@@ -175,7 +237,6 @@ export class VciAdapter implements StockDataAdapter {
     return handshakePromise;
   }
 
-
   /**
    * Bars keyed by symbol, in dong (indices in points) with ICT `time`. VCI ignores `from` and
    * returns `countBack` bars ending at `to`, and daily bars are stamped 00:00 UTC with `to`
@@ -236,9 +297,7 @@ export class VciAdapter implements StockDataAdapter {
       method: "GET",
     });
 
-    return rawData.map(
-      (s: any) => applyTransform(s, symbolTransformConfig) as unknown as ListedSymbol
-    );
+    return rawData.map((s: any) => applyTransform(s, symbolTransformConfig) as unknown as ListedSymbol);
   }
 
   async fetchSymbolsByIndustries(lang: string = "vi"): Promise<IndustryInfo[]> {
@@ -308,11 +367,8 @@ export class VciAdapter implements StockDataAdapter {
       params: { group },
     });
 
-    return rawData.map(
-      (s: any) => applyTransform(s, symbolTransformConfig) as unknown as ListedSymbol
-    );
+    return rawData.map((s: any) => applyTransform(s, symbolTransformConfig) as unknown as ListedSymbol);
   }
-
 
   async fetchFinancialReport(params: FinancialParams & { reportKey: string }): Promise<FinancialResult> {
     await this.ensureHandshake();
@@ -376,7 +432,6 @@ export class VciAdapter implements StockDataAdapter {
     };
   }
 
-
   async fetchCompanyOverview(ticker: string, lang: string): Promise<any> {
     await this.ensureHandshake();
     const language = lang === "en" ? 2 : 1;
@@ -414,9 +469,9 @@ export class VciAdapter implements StockDataAdapter {
 
     const d: any = (details && details.data) || details || {};
     const isVi = language === 1;
-    const profile = isVi ? (d.viOrganProfile || d.profile || "") : (d.enOrganProfile || d.profile || "");
+    const profile = isVi ? d.viOrganProfile || d.profile || "" : d.enOrganProfile || d.profile || "";
     const enProfile = d.enOrganProfile || d.profile || "";
-    const history = isVi ? (d.viOrganHistory || d.history || "") : (d.enOrganHistory || d.history || "");
+    const history = isVi ? d.viOrganHistory || d.history || "" : d.enOrganHistory || d.history || "";
     const enHistory = d.enOrganHistory || d.history || "";
 
     const shStructData: any = (shStruct && shStruct.data) || {};
@@ -428,16 +483,16 @@ export class VciAdapter implements StockDataAdapter {
     const eventsPayload = events && (events.data !== undefined ? events.data : events);
     const eventsArr: any[] = Array.isArray(eventsPayload)
       ? eventsPayload
-      : (eventsPayload && Array.isArray((eventsPayload as any).content)
-          ? (eventsPayload as any).content
-          : []);
+      : eventsPayload && Array.isArray((eventsPayload as any).content)
+        ? (eventsPayload as any).content
+        : [];
 
     const newsPayload = news && (news.data !== undefined ? news.data : news);
     const newsArr: any[] = Array.isArray(newsPayload)
       ? newsPayload
-      : (newsPayload && Array.isArray((newsPayload as any).content)
-          ? (newsPayload as any).content
-          : []);
+      : newsPayload && Array.isArray((newsPayload as any).content)
+        ? (newsPayload as any).content
+        : [];
 
     const CompanyListingInfo = {
       id: d.organCode || "",

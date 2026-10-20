@@ -59,9 +59,7 @@ export function setCookies(url: string, setCookieHeader: string[] | string | und
 export function setCookiesFromHeaders(url: string, headers: Headers): void {
   const anyH = headers as any;
   const list: string[] =
-    typeof anyH.getSetCookie === "function"
-      ? anyH.getSetCookie()
-      : (headers.get("set-cookie") || "").split(/,(?=\s*[^;=,]+=)/).filter(Boolean);
+    typeof anyH.getSetCookie === "function" ? anyH.getSetCookie() : (headers.get("set-cookie") || "").split(/,(?=\s*[^;=,]+=)/).filter(Boolean);
   setCookies(url, list);
 }
 

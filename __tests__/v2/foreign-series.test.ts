@@ -15,7 +15,17 @@ const DAYS: ForeignDay[] = [
 describe("symbolSeries", () => {
   it("gives one flow per recorded session, zeros when the symbol had none", () => {
     expect(symbolSeries(DAYS, "fpt")).toEqual([
-      { symbol: "FPT", date: "2026-10-12", buyVolume: 100, sellVolume: 40, netVolume: 60, buyValue: 12700000, sellValue: 5080000, netValue: 7620000, unit: "VND" },
+      {
+        symbol: "FPT",
+        date: "2026-10-12",
+        buyVolume: 100,
+        sellVolume: 40,
+        netVolume: 60,
+        buyValue: 12700000,
+        sellValue: 5080000,
+        netValue: 7620000,
+        unit: "VND",
+      },
       { symbol: "FPT", date: "2026-10-13", buyVolume: 0, sellVolume: 0, netVolume: 0, buyValue: 0, sellValue: 0, netValue: 0, unit: "VND" },
     ]);
   });

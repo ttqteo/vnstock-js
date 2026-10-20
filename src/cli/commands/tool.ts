@@ -27,7 +27,9 @@ export async function runTool(handlers: Record<string, Handler>, name: string, a
   if (run.json) return renderJson(data);
   const cols = run.columns;
   if (!cols || !Array.isArray(data) || data.length === 0) return summary;
-  const rows = data.map((row: any) => cols.map((c) => (row[c.key] === undefined || row[c.key] === null ? "" : c.format ? c.format(row[c.key]) : String(row[c.key]))));
+  const rows = data.map((row: any) =>
+    cols.map((c) => (row[c.key] === undefined || row[c.key] === null ? "" : c.format ? c.format(row[c.key]) : String(row[c.key])))
+  );
   return summary + "\n" + renderTable({ head: cols.map((c) => c.label), rows });
 }
 

@@ -285,10 +285,15 @@ export function createClient(options: ClientOptions = {}) {
      * const r = await vn.backtest(['FPT', 'VCB', 'HPG'], 'oversold_bounce', { tp: 5, sl: 3, hold: 10, range: '2y' })
      * r.stats.all.avgRet
      */
-    async backtest(symbols: string[], signal: Signal | PresetName, options: BacktestOptions & { range?: Range | { from: string; to?: string } }): Promise<BacktestResult> {
+    async backtest(
+      symbols: string[],
+      signal: Signal | PresetName,
+      options: BacktestOptions & { range?: Range | { from: string; to?: string } }
+    ): Promise<BacktestResult> {
       const fn = resolveSignal(signal);
       checkBacktest(options);
-      if (!Array.isArray(symbols) || symbols.length === 0) throw new InvalidParameterError("symbols", symbols, undefined, "Pass at least one symbol, e.g. ['FPT'].");
+      if (!Array.isArray(symbols) || symbols.length === 0)
+        throw new InvalidParameterError("symbols", symbols, undefined, "Pass at least one symbol, e.g. ['FPT'].");
       const list = Array.from(new Set(symbols.map((s) => s.toUpperCase())));
       await checkSymbols(list);
       const series = await Promise.all(list.map((s) => new StockHandle(ctx, s).history(options.range ?? "2y")));

@@ -105,7 +105,8 @@ export function startAlert(o: AlertStart): () => void {
     loading = date;
     try {
       const value = breakoutLevel(await o.dailyBars(), date, lookback);
-      if (value === null) throw new InvalidParameterError("lookback", lookback, undefined, o.symbol + " has fewer than " + lookback + " sessions before " + date + ".");
+      if (value === null)
+        throw new InvalidParameterError("lookback", lookback, undefined, o.symbol + " has fewer than " + lookback + " sessions before " + date + ".");
       level = { date, value };
     } finally {
       loading = null;

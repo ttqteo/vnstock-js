@@ -6,10 +6,7 @@ export interface PivotLevels {
   resistance: number[];
 }
 
-export function detectPivots(
-  data: Bar[],
-  options: { window?: number; topN?: number } = {}
-): PivotLevels {
+export function detectPivots(data: Bar[], options: { window?: number; topN?: number } = {}): PivotLevels {
   const window = options.window ?? 5;
   const topN = options.topN ?? 3;
 

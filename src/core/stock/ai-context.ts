@@ -61,10 +61,7 @@ export interface AIContext {
   performance: PerformanceInfo;
 }
 
-function lastValue<T extends { ema?: number | null; sma?: number | null; rsi?: number | null }>(
-  series: T[],
-  key: "ema" | "sma" | "rsi"
-): number | null {
+function lastValue<T extends { ema?: number | null; sma?: number | null; rsi?: number | null }>(series: T[], key: "ema" | "sma" | "rsi"): number | null {
   if (series.length === 0) return null;
   const v = (series[series.length - 1] as any)[key];
   return v === undefined ? null : v;
@@ -74,7 +71,10 @@ function computeSlope(values: (number | null)[]): number {
   const clean = values.filter((v) => v !== null) as number[];
   if (clean.length < 2) return 0;
   const n = clean.length;
-  let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+  let sumX = 0,
+    sumY = 0,
+    sumXY = 0,
+    sumXX = 0;
   for (let i = 0; i < n; i++) {
     sumX += i;
     sumY += clean[i];
@@ -221,11 +221,7 @@ export function snapshotIndicators(data: Bar[]): IndicatorSnapshot {
   }
 
   let tkCross: "bullish" | "bearish" | "none" = "none";
-  if (
-    lastIchi && prevIchi &&
-    lastIchi.tenkanSen !== null && lastIchi.kijunSen !== null &&
-    prevIchi.tenkanSen !== null && prevIchi.kijunSen !== null
-  ) {
+  if (lastIchi && prevIchi && lastIchi.tenkanSen !== null && lastIchi.kijunSen !== null && prevIchi.tenkanSen !== null && prevIchi.kijunSen !== null) {
     if (lastIchi.tenkanSen > lastIchi.kijunSen && prevIchi.tenkanSen <= prevIchi.kijunSen) tkCross = "bullish";
     else if (lastIchi.tenkanSen < lastIchi.kijunSen && prevIchi.tenkanSen >= prevIchi.kijunSen) tkCross = "bearish";
   }
@@ -329,15 +325,13 @@ export function formatAIPrompt(ctx: AIContext, lang: "vi" | "en" = "vi", price?:
     const stArrowVi = stVi.direction === "bullish" ? "▲ TĂNG" : stVi.direction === "bearish" ? "▼ GIẢM" : "n/a";
     lines.push(`SuperTrend: ${p(stVi.value, 2)} (${stArrowVi})`);
     const ichiVi = ind.ichimoku;
-    const cloudStrVi = ichiVi.cloudBottom !== null && ichiVi.cloudTop !== null
-      ? `[${p(ichiVi.cloudBottom, 2)} – ${p(ichiVi.cloudTop, 2)}]`
-      : "n/a";
-    const priceVsVi = ichiVi.priceVsCloud === "above" ? "TRÊN mây"
-                    : ichiVi.priceVsCloud === "below" ? "DƯỚI mây"
-                    : ichiVi.priceVsCloud === "inside" ? "TRONG mây"
-                    : "n/a";
+    const cloudStrVi = ichiVi.cloudBottom !== null && ichiVi.cloudTop !== null ? `[${p(ichiVi.cloudBottom, 2)} – ${p(ichiVi.cloudTop, 2)}]` : "n/a";
+    const priceVsVi =
+      ichiVi.priceVsCloud === "above" ? "TRÊN mây" : ichiVi.priceVsCloud === "below" ? "DƯỚI mây" : ichiVi.priceVsCloud === "inside" ? "TRONG mây" : "n/a";
     lines.push(`Ichimoku: TK ${p(ichiVi.tenkanSen, 2)} / KJ ${p(ichiVi.kijunSen, 2)} · Cloud ${cloudStrVi} · Giá ${priceVsVi} · TK cross: ${ichiVi.tkCross}`);
-    lines.push(`Volume: ${ctx.volume.today.toLocaleString()} (avg ${ctx.volume.avg20.toLocaleString()}, z-score ${ctx.volume.zscore.toFixed(2)}, ${ctx.volume.signal})`);
+    lines.push(
+      `Volume: ${ctx.volume.today.toLocaleString()} (avg ${ctx.volume.avg20.toLocaleString()}, z-score ${ctx.volume.zscore.toFixed(2)}, ${ctx.volume.signal})`
+    );
     lines.push(`Support: ${ctx.levels.support.map((v) => p(v, 2)).join(" / ") || "n/a"}`);
     lines.push(`Resistance: ${ctx.levels.resistance.map((v) => p(v, 2)).join(" / ") || "n/a"}`);
     const perf = ctx.performance;
@@ -355,10 +349,10 @@ export function formatAIPrompt(ctx: AIContext, lang: "vi" | "en" = "vi", price?:
     const stEn = ind.superTrend;
     lines.push(`SuperTrend: ${p(stEn.value, 2)} (${stEn.direction ?? "n/a"})`);
     const ichiEn = ind.ichimoku;
-    const cloudStrEn = ichiEn.cloudBottom !== null && ichiEn.cloudTop !== null
-      ? `[${p(ichiEn.cloudBottom, 2)} – ${p(ichiEn.cloudTop, 2)}]`
-      : "n/a";
-    lines.push(`Ichimoku: TK ${p(ichiEn.tenkanSen, 2)} / KJ ${p(ichiEn.kijunSen, 2)} · Cloud ${cloudStrEn} · Price ${ichiEn.priceVsCloud ?? "n/a"} cloud · TK cross: ${ichiEn.tkCross}`);
+    const cloudStrEn = ichiEn.cloudBottom !== null && ichiEn.cloudTop !== null ? `[${p(ichiEn.cloudBottom, 2)} – ${p(ichiEn.cloudTop, 2)}]` : "n/a";
+    lines.push(
+      `Ichimoku: TK ${p(ichiEn.tenkanSen, 2)} / KJ ${p(ichiEn.kijunSen, 2)} · Cloud ${cloudStrEn} · Price ${ichiEn.priceVsCloud ?? "n/a"} cloud · TK cross: ${ichiEn.tkCross}`
+    );
     lines.push(`Volume: ${ctx.volume.today} (z-score ${ctx.volume.zscore.toFixed(2)}, ${ctx.volume.signal})`);
     lines.push(`Support: ${ctx.levels.support.map((v) => p(v, 2)).join(" / ") || "n/a"}`);
     lines.push(`Resistance: ${ctx.levels.resistance.map((v) => p(v, 2)).join(" / ") || "n/a"}`);

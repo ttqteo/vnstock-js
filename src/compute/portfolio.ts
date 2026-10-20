@@ -73,9 +73,12 @@ export function checkPortfolio(input: PortfolioInput): void {
     throw new InvalidParameterError("positions", input && (input as any).positions, undefined, "Pass { positions: [{ symbol, quantity, cost }], cash }.");
   }
   input.positions.forEach((p, i) => {
-    if (!p || typeof p.symbol !== "string" || p.symbol === "") throw new InvalidParameterError(`positions[${i}].symbol`, p && p.symbol, undefined, "symbol is a ticker such as \"FPT\".");
-    if (!(typeof p.quantity === "number" && p.quantity > 0)) throw new InvalidParameterError(`positions[${i}].quantity`, p.quantity, undefined, "quantity is a number of shares above 0.");
-    if (!(typeof p.cost === "number" && p.cost >= 0)) throw new InvalidParameterError(`positions[${i}].cost`, p.cost, undefined, "cost is the average price per share in dong, e.g. 125800.");
+    if (!p || typeof p.symbol !== "string" || p.symbol === "")
+      throw new InvalidParameterError(`positions[${i}].symbol`, p && p.symbol, undefined, 'symbol is a ticker such as "FPT".');
+    if (!(typeof p.quantity === "number" && p.quantity > 0))
+      throw new InvalidParameterError(`positions[${i}].quantity`, p.quantity, undefined, "quantity is a number of shares above 0.");
+    if (!(typeof p.cost === "number" && p.cost >= 0))
+      throw new InvalidParameterError(`positions[${i}].cost`, p.cost, undefined, "cost is the average price per share in dong, e.g. 125800.");
   });
   const cash = input.cash;
   const amounts = cash === undefined ? [] : typeof cash === "number" ? [cash] : typeof cash === "object" && cash ? Object.values(cash) : [NaN];

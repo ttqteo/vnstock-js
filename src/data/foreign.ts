@@ -128,7 +128,12 @@ export function createForeignHistory(o: ForeignHistoryOptions): ForeignHistory {
       const files = await Promise.all(
         months.map((month) =>
           shared(month, () =>
-            load<MonthFile | null>("foreign:" + month, base + "/" + month.replace("-", "/") + ".json", (s) => isFinalCopy(month, s.fetchedAt) || recent(s), null)
+            load<MonthFile | null>(
+              "foreign:" + month,
+              base + "/" + month.replace("-", "/") + ".json",
+              (s) => isFinalCopy(month, s.fetchedAt) || recent(s),
+              null
+            )
           )
         )
       );

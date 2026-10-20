@@ -31,7 +31,15 @@ describe("breakout alert", () => {
     let bars = [day("2026-10-12", 126000), day("2026-10-13", 126500), day("2026-10-14", 130000)];
     const s = setup(() => bars);
     const events: AlertEvent[] = [];
-    startAlert({ symbol: "FPT", hub: s.hub, ready: Promise.resolve(), dailyBars: s.dailyBars, now: s.now, options: { when: "breakout", lookback: 2 }, cb: (e) => events.push(e) });
+    startAlert({
+      symbol: "FPT",
+      hub: s.hub,
+      ready: Promise.resolve(),
+      dailyBars: s.dailyBars,
+      now: s.now,
+      options: { when: "breakout", lookback: 2 },
+      cb: (e) => events.push(e),
+    });
     await flush();
     for (const p of [126000, 127000, 128000]) s.rt.emit("quote", realtimeQuote("FPT", p));
     expect(events.map((e) => [e.rule, e.price, e.level])).toEqual([["breakout", 127000, 126500]]);
@@ -51,7 +59,15 @@ describe("breakout alert", () => {
   it("reports too short a history to onError and never watches", async () => {
     const s = setup(() => [day("2026-10-13", 1)]);
     const errs: any[] = [];
-    startAlert({ symbol: "FPT", hub: s.hub, ready: Promise.resolve(), dailyBars: s.dailyBars, now: s.now, options: { when: "breakout", onError: (e) => errs.push(e) }, cb: () => undefined });
+    startAlert({
+      symbol: "FPT",
+      hub: s.hub,
+      ready: Promise.resolve(),
+      dailyBars: s.dailyBars,
+      now: s.now,
+      options: { when: "breakout", onError: (e) => errs.push(e) },
+      cb: () => undefined,
+    });
     await flush();
     expect(errs[0]).toMatchObject({ code: "INVALID_PARAMETER", hint: expect.stringContaining("fewer than 20") });
     expect(s.rt.calls).toEqual([]);
@@ -67,7 +83,15 @@ describe("custom alert", () => {
       if (t.price === 0) throw new Error("bad tick");
       return t.price >= 127000;
     };
-    const stop = startAlert({ symbol: "FPT", hub: s.hub, ready: Promise.resolve(), dailyBars: s.dailyBars, now: s.now, options: { when, onError: (e) => errs.push(e.message) }, cb: (e) => events.push(e) });
+    const stop = startAlert({
+      symbol: "FPT",
+      hub: s.hub,
+      ready: Promise.resolve(),
+      dailyBars: s.dailyBars,
+      now: s.now,
+      options: { when, onError: (e) => errs.push(e.message) },
+      cb: (e) => events.push(e),
+    });
     await flush();
     for (const p of [126000, 127000, 128000, 126000, 0, 127500]) s.rt.emit("quote", realtimeQuote("FPT", p));
     expect(events.map((e) => [e.rule, e.price, e.level])).toEqual([

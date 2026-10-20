@@ -34,7 +34,12 @@ describe("handlePortfolio", () => {
   });
 
   it("removes a symbol and sets cash in total or per broker", async () => {
-    const s = setup({ positions: [{ symbol: "FPT", quantity: 100, cost: 120000 }, { symbol: "VCB", quantity: 1, cost: 1 }] });
+    const s = setup({
+      positions: [
+        { symbol: "FPT", quantity: 100, cost: 120000 },
+        { symbol: "VCB", quantity: 1, cost: 1 },
+      ],
+    });
     await handlePortfolio(s.client, s.handlers, { json: false, action: "remove", args: ["fpt"] });
     expect(s.stored().positions.map((p: any) => p.symbol)).toEqual(["VCB"]);
     await handlePortfolio(s.client, s.handlers, { json: false, action: "cash", args: ["5000000"] });
