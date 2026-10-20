@@ -82,6 +82,11 @@ function checkDate(date: string): string {
   return date;
 }
 
+/** The symbol list says HSX like VCI; everything the client returns says HOSE. */
+function withHose(list: SymbolInfo[]): SymbolInfo[] {
+  return list.map((s) => (s.exchange === "HSX" ? { ...s, exchange: "HOSE" } : s));
+}
+
 function normalizeUniverse(name: string): string {
   return name.toUpperCase() === "HSX" ? "HOSE" : name;
 }
@@ -320,7 +325,7 @@ export function createClient(options: ClientOptions = {}) {
      * await vn.search('ngân hàng', { limit: 5 })
      */
     async search(query: string, opts: { limit?: number } = {}): Promise<SymbolInfo[]> {
-      return searchSymbols(await ctx.datasets.symbols(), query, opts);
+      return withHose(searchSymbols(await ctx.datasets.symbols(), query, opts));
     },
 
     /**
@@ -337,7 +342,7 @@ export function createClient(options: ClientOptions = {}) {
         const members = new Set((await source.fetchSymbolsByGroup(opts.group)).map((s) => s.symbol));
         list = list.filter((s) => members.has(s.symbol));
       }
-      return list;
+      return withHose(list);
     },
 
     calendar: {

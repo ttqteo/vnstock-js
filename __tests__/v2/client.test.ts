@@ -260,6 +260,13 @@ describe("client", () => {
     expect(await vn.symbols()).toHaveLength(3);
   });
 
+  it("symbols and search report HOSE, never VCI's HSX", async () => {
+    const vn = client();
+    expect((await vn.search("fpt"))[0].exchange).toBe("HOSE");
+    expect((await vn.symbols()).map((s) => s.exchange)).toEqual(["HOSE", "HOSE", "HNX"]);
+    expect((await vn.symbols({ exchange: "HSX" })).map((s) => s.symbol)).toEqual(["FPT", "VCB"]);
+  });
+
   it("calendar answers from the holiday dataset", async () => {
     const vn = client();
     expect(await vn.calendar.isTradingDay("2026-09-02")).toBe(false);
