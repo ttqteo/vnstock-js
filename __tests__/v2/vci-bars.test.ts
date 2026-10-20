@@ -99,6 +99,18 @@ describe("VciAdapter.fetchBars()", () => {
     expect(out.XYZ).toEqual([]);
   });
 
+  it("asks VCI for HNXIndex and HNXUpcomIndex in its casing and keys them as the caller wrote them", async () => {
+    // The chart endpoint matches these two codes case-sensitively and answers with its own casing.
+    const { transport, calls } = fakeTransport((c: any) =>
+      c.data.symbols.filter((s: string) => s === "HNXIndex" || s === "HNXUpcomIndex").map((s: string) => chartOf(["2026-10-01"], "Z", s))
+    );
+    const out = await new VciAdapter({ transport }).fetchBars({ symbols: ["HNXINDEX", "HNXUpcomIndex"], from: "2026-10-01", to: "2026-10-01", frame: "ONE_DAY" });
+    expect(chartRequest(calls).symbols).toEqual(["HNXIndex", "HNXUpcomIndex"]);
+    expect(Object.keys(out).sort()).toEqual(["HNXINDEX", "HNXUpcomIndex"]);
+    expect(out.HNXINDEX).toHaveLength(1);
+    expect(out.HNXUpcomIndex).toHaveLength(1);
+  });
+
   it("sizes intraday windows per frame and stamps ICT time", async () => {
     const { transport, calls } = fakeTransport(() => [
       { symbol: "FPT", t: [Date.parse("2026-10-01T02:15:00Z") / 1000], o: [1], h: [1], l: [1], c: [1], v: [1] },

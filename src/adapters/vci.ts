@@ -16,6 +16,9 @@ import { Transport, RequestConfig, defaultTransport } from "../transport";
 import { Bar, Quote } from "../types";
 import { toBars, toQuote } from "./vci-transform";
 
+/** The chart endpoint matches these index codes case-sensitively; callers often upper-case them. */
+var VCI_INDEX_CASE: Record<string, string> = { HNXINDEX: "HNXIndex", HNXUPCOMINDEX: "HNXUpcomIndex" };
+
 var handshakeDone = false;
 var handshakePromise: Promise<void> | null = null;
 
@@ -187,17 +190,20 @@ export class VciAdapter implements StockDataAdapter {
     const ownWindow = params.countBack === undefined;
     const countBack = ownWindow ? barsInRange(from, to, frame) : params.countBack;
 
+    // VCI's spelling -> the caller's, so results come back under the key the caller asked for.
+    const asked = new Map(symbols.map((s) => [VCI_INDEX_CASE[s.toUpperCase()] ?? s, s]));
+
     const rawData = await this.request<any[]>({
       url: CHART_URL,
       method: "POST",
-      data: { symbols, from, to, timeFrame: frame, countBack },
+      data: { symbols: Array.from(asked.keys()), from, to, timeFrame: frame, countBack },
     });
 
     const out: Record<string, Bar[]> = {};
     for (const s of symbols) out[s] = [];
     for (const chartData of rawData || []) {
       const bars = toBars(chartData, frame);
-      out[chartData.symbol] = ownWindow ? bars.filter((b) => b.time >= params.from) : bars;
+      out[asked.get(chartData.symbol) ?? chartData.symbol] = ownWindow ? bars.filter((b) => b.time >= params.from) : bars;
     }
     return out;
   }
