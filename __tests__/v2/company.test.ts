@@ -6,9 +6,9 @@ const T = (iso: string) => Date.parse(iso) / 1000;
 const OVERVIEW = {
   CompanyListingInfo: { id: "1", issueShare: 1471000000, companyProfile: "FPT là...", icbName3: "Công nghệ", enIcbName3: "Technology" },
   OrganizationShareHolders: [
-    { id: "s1", ticker: "FPT", ownerFullName: "Trương Gia Bình", quantity: 100000000, percentage: 6.8, updateDate: T("2026-06-30T20:00:00Z") },
+    { id: "s1", ticker: "FPT", ownerFullName: "Trương Gia Bình", quantity: 100000000, percentage: 0.068, updateDate: T("2026-06-30T20:00:00Z") },
   ],
-  OrganizationManagers: [{ id: "o1", ticker: "FPT", fullName: "Nguyễn Văn Khoa", positionName: "Tổng giám đốc" }],
+  OrganizationManagers: [{ id: "o1", ticker: "FPT", fullName: "Nguyễn Văn Khoa", positionName: "Tổng giám đốc", quantity: 1000000, percentage: 0.0007 }],
   OrganizationEvents: [
     { id: "e1", ticker: "FPT", eventTitle: "Trả cổ tức 1.000 đồng", eventListCode: "DIVIDEND_CASH", recordDate: T("2026-08-14T17:30:00Z") },
     { id: "e2", ticker: "FPT", eventTitle: "Giao dịch nội bộ", eventListCode: "INSIDER_DEAL" },
@@ -37,9 +37,10 @@ describe("createCompany", () => {
     const [profile, holders, officers] = await Promise.all([c.profile(), c.shareholders(), c.officers()]);
     expect(calls).toEqual(["FPT"]);
     expect(profile).toMatchObject({ symbol: "FPT", issuedShares: 1471000000, industryEn: "Technology" });
-    expect(holders[0]).toMatchObject({ symbol: "FPT", name: "Trương Gia Bình", quantity: 100000000 });
+    // VCI already sends ownership as a fraction: 0.068 is 6.8%.
+    expect(holders[0]).toMatchObject({ symbol: "FPT", name: "Trương Gia Bình", quantity: 100000000, percentage: 0.068 });
     expect(holders[0]).not.toHaveProperty("ticker");
-    expect(officers[0]).toMatchObject({ symbol: "FPT", position: "Tổng giám đốc" });
+    expect(officers[0]).toMatchObject({ symbol: "FPT", position: "Tổng giám đốc", quantity: 1000000, ownership: 0.0007 });
   });
 
   it("stamps dates in ICT whatever the machine's time zone", async () => {

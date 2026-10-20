@@ -58,6 +58,7 @@ MCP, CLI và tài liệu:
 
 ### Sửa
 
+- **Tỷ lệ sở hữu của cổ đông và ban lãnh đạo nhỏ hơn thật 100 lần**: VCI đã trả tỷ lệ dạng phân số nhưng thư viện chia thêm 100, nên cổ đông nắm 6,8% hiện thành 0,068%. `percentage` và `ownership` nay là phân số đúng (`0.068` là 6,8%).
 - **Lịch sử bỏ qua ngày bắt đầu**: ở 1.x, `stock.quote({ start })` trả 365 phiên tính lùi từ hôm nay bất kể `start`, còn khoảng dài hơn khoảng 1,5 năm thì bị cắt mất phần đầu, vì VCI chỉ trả `countBack` phiên tính lùi từ `to`. Lõi mới tính số phiên theo khoảng ngày rồi lọc từ `from`.
 - **`end` và `asOf` lệch một ngày theo múi giờ máy chạy**: ngày giờ nay luôn đọc theo giờ Việt Nam, cho cùng kết quả trên máy cá nhân và trên server UTC.
 - **Phần trăm thay đổi giá luôn `null`** ở `quickQuote`, `compareSymbols` và tool MCP `get_quote` của 1.x. `Quote.changePct` nay luôn có, bằng 0 trước lệnh khớp đầu tiên.

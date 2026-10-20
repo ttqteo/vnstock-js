@@ -45,6 +45,7 @@ export interface Shareholder {
   name: string;
   nameEn: string;
   quantity: number;
+  /** Share of the company, as a fraction: 0.068 is 6.8%. */
   percentage: number;
   updatedAt: string;
 }
@@ -58,6 +59,7 @@ export interface Officer {
   positionShort: string;
   positionShortEn: string;
   updatedAt: string;
+  /** Share of the company, as a fraction. */
   ownership: number;
   quantity: number;
 }

@@ -30,7 +30,8 @@ export const shareholderTransformConfig: TransformConfig = {
     updateDate: "updatedAt",
   },
   dateFields: ["updatedAt"],
-  percentFields: ["percentage"],
+  // VCI already sends ownership as a fraction (0.068 is 6.8%).
+  percentFields: [],
 };
 
 export const officerTransformConfig: TransformConfig = {
@@ -47,7 +48,7 @@ export const officerTransformConfig: TransformConfig = {
     quantity: "quantity",
   },
   dateFields: ["updatedAt"],
-  percentFields: ["ownership"],
+  percentFields: [],
 };
 
 export const eventTransformConfig: TransformConfig = {
