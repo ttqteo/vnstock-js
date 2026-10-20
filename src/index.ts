@@ -13,5 +13,19 @@ export type { AlertOptions, AlertEvent, AlertRule } from "./client/alert";
 export type { Signal, BacktestOptions, BacktestResult, BacktestStats, Trade } from "./compute/backtest";
 export type { PresetName } from "./compute/signals";
 export type { SimilarOptions, SimilarResult, SimilarMatch, Fingerprint, ForwardStats } from "./compute/analog";
-export type { ForeignFlow, MarketForeignFlow, MarketForeignDay, IntradayPoint, MarketIntraday } from "./client/market";
+export type {
+  ForeignFlow,
+  MarketForeignFlow,
+  MarketForeignDay,
+  IntradayPoint,
+  MarketIntraday,
+  MarketOverview,
+  MarketContext,
+  MarketLiquidity,
+  MarketBreadth,
+  MarketRegime,
+  IndexSnapshot,
+} from "./client/market";
+export type { FinancialNews } from "./client/news";
+export type { SymbolInfo } from "./models/normalized";
 export * from "./errors";
