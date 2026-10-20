@@ -43,7 +43,7 @@ Bản 2.0.0 làm lại API từ đầu. Mục này ghi phần đã xong của m�
 ### Sửa
 
 - **Giá bạc BTMC quy đúng ra đồng/lượng**: BTMC báo giá bạc theo từng sản phẩm (miếng 1 lượng, thỏi 1 kg), không theo chỉ như vàng, nên trước đây bị nhân 10. Nay giá bạc được chia theo trọng lượng ghi trong tên sản phẩm; dòng không ghi trọng lượng trả `null`.
-- **`vn.gold()` chỉ giữ giá mới nhất của mỗi sản phẩm**: nguồn BTMC trả cả nhật ký cập nhật trong ngày (hàng trăm dòng lặp), nay mỗi sản phẩm còn một dòng.
+- **`vn.gold()` chỉ giữ giá mới nhất của mỗi sản phẩm**: nguồn BTMC trả cả nhật ký cập nhật trong ngày (hàng trăm dòng lặp), nay mỗi sản phẩm còn một dòng. Đồng xu vàng (BTMC báo giá cả đồng xu, không quy được ra đồng/lượng) bị bỏ khỏi kết quả.
 - **`vn.screen()` chạy được với nguồn VCI thật**: trước đây nguồn bị spread thành object thường nên mất các method của class, mọi lần sàng lọc báo `fetchSymbolsByGroup is not a function`.
 - **Gộp nến 5m, 15m, 30m không còn cộng dồn `value`**: `value` của nến phút từ VCI là giá trị giao dịch luỹ kế trong phiên, trước đây bị cộng thêm nên ra số lớn gấp nhiều lần. Nay mỗi nến gộp giữ giá trị luỹ kế của phút cuối.
 - **Độ mạnh xu hướng không còn phụ thuộc mức giá**: trước đây cùng một xu hướng 0,2%/phiên cho độ mạnh khác nhau giữa mã giá 5 nghìn và mã giá 125 nghìn, và luôn chạm 1 khi giá tính bằng đồng. Nay độ dốc được tính theo phần trăm của EMA20.

@@ -52,7 +52,7 @@ describe("gold", () => {
     expect(r.items[1]).toMatchObject({ buy: 119500000, sell: null });
   });
 
-  it("prices silver per luong from the weight in its name and keeps the newest row of each product", async () => {
+  it("prices silver per luong from the weight in its name, keeps the newest row of each product and drops coins", async () => {
     // Captured 2026-10-20: BTMC lists the price of each silver product, not per chi, newest update first.
     const rows: [string, string, string, string, string][] = [
       ["BẠC MIẾNG PHÚ QUÝ Ag 999 1 LƯỢNG (PHÚ QUÝ)", "", "1991000", "2053000", "20/10/2026 10:36"],
@@ -61,6 +61,7 @@ describe("gold", () => {
       ["BẠC THỎI 2025 ANCARAT 999 10 LƯỢNG (375 GRAM) (ANCARAT)", "", "19830000", "20450000", "20/10/2026 10:36"],
       ["BẠC MIẾNG PHÚ QUÝ Ag 999 1 LƯỢNG (PHÚ QUÝ)", "", "1989000", "2051000", "20/10/2026 10:32"],
       ["BẠC KHÔNG GHI TRỌNG LƯỢNG", "", "1000000", "1100000", "20/10/2026 10:32"],
+      ["ĐỒNG XU VRTL 0.1 (Vàng Rồng Thăng Long)", "24k", "1380000", "1420000", "20/10/2026 09:04"],
       ["VÀNG MIẾNG SJC (Vàng SJC)", "24k", "13800000", "14200000", "20/10/2026 09:04"],
       ["VÀNG MIẾNG SJC (Vàng SJC)", "24k", "13700000", "14100000", "20/10/2026 08:30"],
     ];
