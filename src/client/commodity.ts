@@ -50,6 +50,7 @@ const GIAVANG_CODES = [
   "SJ9999",
 ];
 const CHI_PER_LUONG = 10;
+const GRAM_PER_LUONG = 37.5;
 
 /** "12,300,000" or 12300 to a number; null for blanks, dashes and zero. */
 function parseAmount(v: unknown): number | null {
@@ -64,6 +65,19 @@ function scaled(v: unknown, factor: number): number | null {
   return n === null ? null : Math.round(n * factor);
 }
 
+/** Luong in a product name: "5 LƯỢNG", "500 GRAM", "0,5 KG"; null when it names no weight. */
+function luongInName(name: string): number | null {
+  const n = (m: RegExpExecArray) => Number(m[1].replace(",", "."));
+  const up = name.toUpperCase();
+  let m = /(\d+(?:[.,]\d+)?)\s*LƯỢNG/.exec(up);
+  if (m) return n(m);
+  m = /(\d+(?:[.,]\d+)?)\s*GRAM/.exec(up);
+  if (m) return n(m) / GRAM_PER_LUONG;
+  m = /(\d+(?:[.,]\d+)?)\s*KG/.exec(up);
+  if (m) return (n(m) * 1000) / GRAM_PER_LUONG;
+  return null;
+}
+
 /** BTMC stamps "30/07/2026 09:41" in Vietnam time. */
 function btmcTime(s: unknown): string {
   const m = typeof s === "string" ? /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})/.exec(s) : null;
@@ -73,20 +87,32 @@ function btmcTime(s: unknown): string {
 async function goldBtmc(t: Transport): Promise<GoldQuote[]> {
   const raw = await t.request<any>({ url: BTMC_URL, method: "GET" });
   const list: any[] = (raw && raw.DataList && raw.DataList.Data) || [];
-  // BTMC quotes dong per chi.
-  return list.map((item, i) => {
+  const out: GoldQuote[] = [];
+  const seen = new Set<string>();
+  list.forEach((item, i) => {
     const k = (f: string) => item["@" + f + "_" + (i + 1)];
-    return {
-      name: k("n") || "",
+    const name: string = k("n") || "";
+    const karat: string = k("k") || "";
+    // The feed logs every update, newest first: keep the first row of each product.
+    const key = name + "|" + karat + "|" + (k("h") || "");
+    if (seen.has(key)) return;
+    seen.add(key);
+    // Gold rows carry a karat and quote dong per chi; silver rows have none and quote each
+    // product, so the price is divided by the weight in its name.
+    const luong = karat ? null : luongInName(name);
+    const factor = karat ? CHI_PER_LUONG : luong ? 1 / luong : null;
+    out.push({
+      name,
       code: "",
-      karat: k("k") || "",
-      buy: scaled(k("pb"), CHI_PER_LUONG),
-      sell: scaled(k("ps"), CHI_PER_LUONG),
+      karat,
+      buy: factor === null ? null : scaled(k("pb"), factor),
+      sell: factor === null ? null : scaled(k("ps"), factor),
       buyChange: null,
       sellChange: null,
       updatedAt: btmcTime(k("d")),
-    };
+    });
   });
+  return out;
 }
 
 async function goldGiaVang(t: Transport): Promise<GoldQuote[]> {

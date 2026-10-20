@@ -52,6 +52,37 @@ describe("gold", () => {
     expect(r.items[1]).toMatchObject({ buy: 119500000, sell: null });
   });
 
+  it("prices silver per luong from the weight in its name and keeps the newest row of each product", async () => {
+    // Captured 2026-10-20: BTMC lists the price of each silver product, not per chi, newest update first.
+    const rows: [string, string, string, string, string][] = [
+      ["BẠC MIẾNG PHÚ QUÝ Ag 999 1 LƯỢNG (PHÚ QUÝ)", "", "1991000", "2053000", "20/10/2026 10:36"],
+      ["BẠC THỎI BẠC RỒNG THĂNG LONG Ag 999 0,5 KG (BẠC RỒNG THĂNG LONG Ag 999)", "", "26452672", "27519312", "20/10/2026 10:36"],
+      ["BẠC THỎI 2025 ANCARAT 999 1 KG (1000 GRAM) (ANCARAT)", "", "52024000", "53634000", "20/10/2026 10:36"],
+      ["BẠC THỎI 2025 ANCARAT 999 10 LƯỢNG (375 GRAM) (ANCARAT)", "", "19830000", "20450000", "20/10/2026 10:36"],
+      ["BẠC MIẾNG PHÚ QUÝ Ag 999 1 LƯỢNG (PHÚ QUÝ)", "", "1989000", "2051000", "20/10/2026 10:32"],
+      ["BẠC KHÔNG GHI TRỌNG LƯỢNG", "", "1000000", "1100000", "20/10/2026 10:32"],
+      ["VÀNG MIẾNG SJC (Vàng SJC)", "24k", "13800000", "14200000", "20/10/2026 09:04"],
+      ["VÀNG MIẾNG SJC (Vàng SJC)", "24k", "13700000", "14100000", "20/10/2026 08:30"],
+    ];
+    const Data = rows.map(([n, k, pb, ps, d], i) => ({
+      ["@n_" + (i + 1)]: n,
+      ["@k_" + (i + 1)]: k,
+      ["@h_" + (i + 1)]: k ? "999.9" : "",
+      ["@pb_" + (i + 1)]: pb,
+      ["@ps_" + (i + 1)]: ps,
+      ["@d_" + (i + 1)]: d,
+    }));
+    const r = await gold(transport(() => ({ DataList: { Data } })).t, { source: "btmc" });
+    expect(r.items.map((x) => [x.name.substring(0, 24), x.buy, x.sell])).toEqual([
+      ["BẠC MIẾNG PHÚ QUÝ Ag 999", 1991000, 2053000],
+      ["BẠC THỎI BẠC RỒNG THĂNG ", 1983950, 2063948],
+      ["BẠC THỎI 2025 ANCARAT 99", 1950900, 2011275],
+      ["BẠC THỎI 2025 ANCARAT 99", 1983000, 2045000],
+      ["BẠC KHÔNG GHI TRỌNG LƯỢN", null, null],
+      ["VÀNG MIẾNG SJC (Vàng SJC", 138000000, 142000000],
+    ]);
+  });
+
   it("falls back to GiaVang.net and converts thousand dong per chi", async () => {
     const { t, urls } = transport((url) => {
       if (url.includes("btmc")) throw new Error("down");
