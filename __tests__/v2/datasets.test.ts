@@ -1,4 +1,4 @@
-import { createDatasets } from "../../src/data/datasets";
+import { createDatasets, symbolCodes } from "../../src/data/datasets";
 import { memoryStorage, Storage } from "../../src/storage";
 import { DataUnavailableError } from "../../src/errors";
 
@@ -103,5 +103,19 @@ describe("datasets", () => {
   it("treats ratios as optional", async () => {
     const ds = createDatasets({ transport: fakeTransport({}, []), storage: memoryStorage(), urls: URLS });
     expect(await ds.ratios()).toBeNull();
+  });
+
+  it("gives symbol codes from the dataset, or the bundled codes when it is unavailable", async () => {
+    const online = createDatasets({ transport: fakeTransport({ [URLS.symbols]: [{ symbol: "FPT" }] }, []), storage: memoryStorage(), urls: URLS });
+    expect(await symbolCodes(online)).toEqual(["FPT"]);
+    const offline = createDatasets({ transport: fakeTransport({}, []), storage: memoryStorage(), urls: URLS });
+    const codes = await symbolCodes(offline);
+    expect(codes.length).toBeGreaterThan(1000);
+    expect(codes).toEqual(expect.arrayContaining(["FPT", "VCB", "HPG"]));
+  });
+
+  it("passes other symbol errors through instead of hiding them behind the bundled codes", async () => {
+    const broken = { symbols: async () => Promise.reject(new TypeError("bad map")), holidays: async () => ({}), ratios: async () => null };
+    await expect(symbolCodes(broken)).rejects.toThrow("bad map");
   });
 });

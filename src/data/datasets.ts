@@ -4,6 +4,7 @@ import { DataUnavailableError } from "../errors";
 import { SymbolInfo } from "../models/normalized";
 import { SymbolRatios, RatiosFile } from "../models/ratios";
 import { DEFAULT_SYMBOLS_URL, DEFAULT_HOLIDAYS_URL, DEFAULT_RATIOS_URL, DEFAULT_TTL_MS } from "./urls";
+import { BUNDLED_CODES } from "./bundled-codes";
 
 export interface DatasetOptions {
   transport: Transport;
@@ -88,4 +89,23 @@ export function createDatasets(o: DatasetOptions): Datasets {
         return out;
       }).catch(() => null),
   };
+}
+
+let bundled: string[] | null = null;
+
+/**
+ * Symbol codes to check a ticker against. When the symbol dataset cannot load and storage holds
+ * no copy, falls back to the codes shipped in the package, which may miss a fresh listing.
+ * @example
+ * const codes = await symbolCodes(ds);
+ * codes.includes("FPT"); // true
+ */
+export async function symbolCodes(datasets: Datasets): Promise<string[]> {
+  try {
+    return (await datasets.symbols()).map((s) => s.symbol);
+  } catch (err) {
+    if (!(err instanceof DataUnavailableError)) throw err;
+    if (!bundled) bundled = BUNDLED_CODES.split(/\s+/).filter(Boolean);
+    return bundled;
+  }
 }

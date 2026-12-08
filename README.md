@@ -287,6 +287,24 @@ console.log(await client.stock('VCB').price())
 
 Mặc định `vn` dùng bộ nhớ trong tiến trình. `memoryStorage()` có sẵn ở `vnstock-js`, `fileStorage()` ở `vnstock-js/node`.
 
+### Lỗi và thử lại
+
+Client đã tự thử lại khi mất mạng, khi gặp HTTP 5xx và khi bị giới hạn tốc độ (mặc định 2 lần, chờ tăng dần, đổi bằng `retries`). Không cần bọc thêm vòng thử lại quanh từng lời gọi. Mọi lỗi đều có `retryable`: `true` nghĩa là gọi lại sau có thể thành công, `false` nghĩa là lần nào cũng lỗi như nhau, ví dụ mã sai hoặc tham số sai.
+
+```ts
+import { vn, VnstockError } from 'vnstock-js'
+
+try {
+  await vn.stock('ABC').price()
+} catch (err) {
+  if (err instanceof VnstockError && !err.retryable) {
+    console.log(err.code, err.hint)   // INVALID_SYMBOL, mã không niêm yết
+  }
+}
+```
+
+Danh mục mã được tải lần đầu từ GitHub. Nếu lần tải đó lỗi và `storage` chưa có bản nào, client kiểm tra mã theo danh sách đóng gói sẵn trong package, nên lệnh lấy giá vẫn chạy. Danh sách này có thể thiếu mã vừa niêm yết. Bot hoặc server chạy lâu nên dùng `fileStorage()` để giữ bản đã tải qua các lần khởi động lại.
+
 ## MCP cho Claude, Cursor, VS Code
 
 ```bash

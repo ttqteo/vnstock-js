@@ -27,10 +27,26 @@ export class VnstockError extends Error {
     this.hint = hint;
   }
 
+  /**
+   * True when the same call may succeed later: network failures, rate limits, HTTP 5xx and
+   * datasets that could not load. The client has already retried these before throwing, so
+   * wrap your own retry only around work that can wait. False for a bad symbol or parameter.
+   * @example
+   * try {
+   *   await vn.stock('FPT').price()
+   * } catch (err) {
+   *   if (err instanceof VnstockError && !err.retryable) throw err
+   * }
+   */
+  get retryable(): boolean {
+    return this.code === "NETWORK_ERROR" || this.code === "RATE_LIMIT" || this.code === "DATA_UNAVAILABLE";
+  }
+
   toJSON(): {
     name: string;
     code: ErrorCode;
     message: string;
+    retryable: boolean;
     hint?: string;
     cause?: { name: string; message: string };
   } {
@@ -38,6 +54,7 @@ export class VnstockError extends Error {
       name: this.name,
       code: this.code,
       message: this.message,
+      retryable: this.retryable,
       hint: this.hint,
       cause: this.cause ? { name: this.cause.name, message: this.cause.message } : undefined,
     };
@@ -70,6 +87,10 @@ export class ApiError extends VnstockError {
   constructor(message: string, statusCode: number, cause?: Error) {
     super(message, "API_ERROR", cause);
     this.statusCode = statusCode;
+  }
+
+  get retryable(): boolean {
+    return this.statusCode >= 500;
   }
 }
 

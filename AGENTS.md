@@ -21,6 +21,12 @@ that keep answers correct, then copyable recipes. Every `ts` block here is type-
   `vnstock-js/proxy` and use `createClient({ proxy: '/api/vnstock' })`.
 - **Errors carry `code` and usually `hint`.** Show the hint to the user: an unknown symbol says
   `Did you mean "FPT"?`, a v1-style range says which range to use.
+- **Do not wrap calls in your own retry loop.** The client already retries network failures, HTTP 5xx
+  and rate limits (`retries`, default 2). Every error has `retryable`: `false` (bad symbol, bad
+  parameter) fails the same way on every call, so fall through or report it instead of retrying.
+- **Long-running Node processes should pass `storage: fileStorage()`** from `vnstock-js/node`, so the
+  symbol list survives restarts. Without any copy the client checks symbols against a list shipped in
+  the package, which can miss a fresh listing.
 - **Foreign flow**: `foreign()` is the current session; `foreign('3mo')` is recorded history, which
   starts in 2026 (earlier sessions are absent, not zero).
 - **Backtest `tp`, `sl` and `ret` are percent** (`tp: 7` is +7%); `winRate` is a fraction.

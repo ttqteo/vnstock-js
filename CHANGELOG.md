@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.1 Lỗi biết có nên thử lại, kiểm tra mã không cần mạng
+
+Hai thay đổi đến từ code của người dùng: có người tự viết vòng thử lại quanh từng lời gọi và phải đoán lỗi nào nên thử lại bằng cách dò nội dung thông báo lỗi. Không có thay đổi không tương thích.
+
+- Mọi lỗi có thêm `retryable`. `true` với lỗi mạng, giới hạn tốc độ, HTTP 5xx và bộ dữ liệu chưa tải được; `false` với mã sai, tham số sai, phản hồi không đọc được và HTTP 4xx. `toJSON()` cũng trả về trường này.
+- Khi danh mục mã không tải được từ GitHub và `storage` chưa có bản nào, client kiểm tra mã theo danh sách đóng gói sẵn trong package (3.315 mã) thay vì ném `DATA_UNAVAILABLE`. Trước đây một lần tải lỗi lúc khởi động làm mọi lệnh lấy giá đều lỗi. Danh sách này có thể thiếu mã vừa niêm yết. `npm run update-symbols` cập nhật nó cùng `data/symbols.json`.
+- README và AGENTS.md có mục Lỗi và thử lại: client đã tự thử lại, không cần bọc thêm, và nên dùng `fileStorage()` cho tiến trình chạy lâu.
+
 ## 2.0.0 Làm lại API, tiền tính bằng đồng
 
 1.x có hai bộ API song song làm cùng một việc, mỗi chỗ trả tiền một đơn vị (nghìn đồng, triệu đồng, tỷ đồng), và phải gọi `init()` trước khi dùng. Bản 2.0 viết lại từ đầu: một API, mọi số tiền là đồng, không cần khởi tạo, chạy được trên Node, serverless và trình duyệt.

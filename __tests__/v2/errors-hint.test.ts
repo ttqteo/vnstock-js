@@ -15,6 +15,7 @@ describe("hints", () => {
       name: "VnstockError",
       code: "NETWORK_ERROR",
       message: "boom",
+      retryable: true,
       hint: "Retry later.",
       cause: { name: "Error", message: "socket hang up" },
     });
@@ -22,7 +23,7 @@ describe("hints", () => {
 
   it("omits hint and cause from JSON when absent", () => {
     const json = JSON.parse(JSON.stringify(new VnstockError("boom", "API_ERROR")));
-    expect(json).toEqual({ name: "VnstockError", code: "API_ERROR", message: "boom" });
+    expect(json).toEqual({ name: "VnstockError", code: "API_ERROR", message: "boom", retryable: false });
   });
 
   it("keeps hint undefined when not given", () => {

@@ -2,6 +2,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { createTransport } from "../src/transport";
 import { VciAdapter } from "../src/adapters/vci";
+import { bundleCodes } from "./bundle-codes";
 
 interface SymbolEntry {
   symbol: string;
@@ -84,6 +85,7 @@ async function main() {
   fs.writeFileSync(outPath, JSON.stringify(result, null, 2), "utf-8");
 
   console.log(`Written ${result.length} symbols to ${outPath}`);
+  console.log(`Bundled ${bundleCodes(outPath)} symbol codes into src/data/bundled-codes.ts`);
 }
 
 main().catch((err) => {

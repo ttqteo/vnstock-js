@@ -1,6 +1,6 @@
 import { createTransport, Transport } from "../transport";
 import { Storage, memoryStorage } from "../storage";
-import { createDatasets, Datasets } from "../data/datasets";
+import { createDatasets, Datasets, symbolCodes } from "../data/datasets";
 import { VciAdapter } from "../adapters/vci";
 import { StockDataAdapter } from "../adapters/types";
 import { InvalidParameterError, InvalidSymbolError, ParseError } from "../errors";
@@ -186,7 +186,7 @@ export function createClient(options: ClientOptions = {}) {
 
   /** Throws InvalidSymbolError with a suggestion for the first symbol not in the symbol list. */
   async function checkSymbols(symbols: string[]): Promise<void> {
-    const all = (await ctx.datasets.symbols()).map((s) => s.symbol);
+    const all = await symbolCodes(ctx.datasets);
     for (const s of symbols) if (!all.includes(s)) throw new InvalidSymbolError(s, closest(s, all) || undefined);
   }
 

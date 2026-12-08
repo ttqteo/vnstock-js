@@ -1,7 +1,7 @@
 import { createClient, ClientOptions } from "../../src/client";
 import { fakeRealtime, realtimeQuote } from "./fake-realtime";
 import { memoryStorage } from "../../src/storage";
-import { InvalidParameterError } from "../../src/errors";
+import { DataUnavailableError, InvalidParameterError } from "../../src/errors";
 import { Bar, Quote } from "../../src/types";
 
 const NOW = Date.parse("2026-10-14T03:00:00Z");
@@ -151,6 +151,14 @@ describe("stock handle", () => {
 
   it("unknown symbols fail on first call with a suggestion", async () => {
     await expect(client().stock("FTP").price()).rejects.toMatchObject({ code: "INVALID_SYMBOL", hint: 'Did you mean "FPT"?' });
+  });
+
+  it("checks symbols against the list shipped in the package when the symbol dataset cannot load", async () => {
+    const offline = { symbols: async () => Promise.reject(new DataUnavailableError("symbols")), holidays: async () => ({}), ratios: async () => null };
+    const vn = client(fakeSource(), undefined, { _datasets: offline as any });
+    expect(await vn.stock("HPG").price()).toMatchObject({ symbol: "HPG" });
+    await expect(vn.stock("ZZZZZ").price()).rejects.toMatchObject({ code: "INVALID_SYMBOL" });
+    await expect(vn.portfolio({ positions: [{ symbol: "ZZZZZ", quantity: 1, cost: 1 }] })).rejects.toMatchObject({ code: "INVALID_SYMBOL" });
   });
 
   it("company sections share one overview request", async () => {

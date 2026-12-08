@@ -8,6 +8,7 @@ import { createCompany, financials, Company, FinancialStatement, StatementKind }
 import { buildContext, contextPrompt, AIContext } from "./context";
 import { symbolForeignFlow, symbolSeries, ForeignFlow } from "./market";
 import { daysFor } from "../data/foreign";
+import { symbolCodes } from "../data/datasets";
 import { watchWhenReady, TickListener, WatchOptions } from "./watch";
 import { startAlert, AlertOptions, AlertListener } from "./alert";
 import { checkBacktest, runBacktest, summarize, BacktestOptions, BacktestResult, Signal } from "../compute/backtest";
@@ -107,7 +108,7 @@ export class StockHandle extends BaseHandle {
 
   protected async check(): Promise<void> {
     if (isIndexSymbol(this.symbol)) return;
-    const all = (await this.ctx.datasets.symbols()).map((s) => s.symbol);
+    const all = await symbolCodes(this.ctx.datasets);
     if (!all.includes(this.symbol)) throw new InvalidSymbolError(this.symbol, closest(this.symbol, all) || undefined);
   }
 
